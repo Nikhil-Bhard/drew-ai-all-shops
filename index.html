@@ -1,0 +1,2124 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Drew AI — All Shops Sentiment</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { background: #0b0d12; color: #e7ebf3; font-family: -apple-system, BlinkMacSystemFont, "Inter", "SF Pro Display", "Segoe UI", sans-serif; font-size: 14px; line-height: 1.5; -webkit-font-smoothing: antialiased; }
+.wrap { max-width: 1500px; margin: 0 auto; padding: 28px 32px 80px; }
+h1 { font-size: 24px; font-weight: 600; letter-spacing: -0.01em; }
+h2 { font-size: 16px; font-weight: 600; margin-bottom: 14px; color: #f3f5fa; }
+h3 { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: #8b93a7; margin-bottom: 10px; }
+a { color: #5fb8ff; text-decoration: none; }
+a:hover { text-decoration: underline; }
+.muted { color: #8b93a7; }
+.small { font-size: 12px; }
+.micro { font-size: 11px; }
+.mono { font-family: ui-monospace, "SF Mono", Menlo, monospace; }
+.card { background: #11151e; border: 1px solid #1a1f2b; border-radius: 12px; padding: 20px; margin-bottom: 14px; }
+.card.caveat { background: rgba(234,179,8,0.04); border-color: rgba(234,179,8,0.22); }
+.header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 22px; padding-bottom: 18px; border-bottom: 1px solid #1a1f2b; gap: 20px; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th { text-align: left; padding: 10px 12px; color: #8b93a7; font-weight: 500; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; border-bottom: 1px solid #1a1f2b; cursor: pointer; user-select: none; position: relative; }
+th:hover { color: #e7ebf3; }
+td { padding: 11px 12px; border-bottom: 1px solid #151a24; vertical-align: top; }
+tr.row:hover { background: #161b26; cursor: pointer; }
+td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.score-pill { display: inline-flex; align-items: center; justify-content: center; min-width: 38px; padding: 3px 10px; border-radius: 8px; font-weight: 600; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.s10,.s9,.s8 { background: rgba(52,211,153,0.15); color: #34d399; }
+.s7,.s6 { background: rgba(96,165,250,0.15); color: #60a5fa; }
+.s5,.s4 { background: rgba(251,146,60,0.15); color: #fb923c; }
+.s3,.s2,.s1 { background: rgba(248,113,113,0.17); color: #f87171; }
+.nps-pill { display: inline-block; padding: 3px 10px; border-radius: 8px; font-weight: 600; font-size: 12px; font-variant-numeric: tabular-nums; }
+.nps-good { background: rgba(52,211,153,0.15); color: #34d399; }
+.nps-mid { background: rgba(251,146,60,0.15); color: #fb923c; }
+.nps-bad { background: rgba(248,113,113,0.17); color: #f87171; }
+.badge { display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 11px; font-weight: 500; background: #1a1f2b; color: #8b93a7; }
+.badge.err { background: rgba(248,113,113,0.15); color: #f87171; }
+.badge.warn { background: rgba(251,146,60,0.15); color: #fb923c; }
+.badge.ok { background: rgba(52,211,153,0.15); color: #34d399; }
+.badge.churned { background: rgba(168,85,247,0.18); color: #c084fc; }
+.badge.dormant { background: rgba(107,116,135,0.25); color: #b9c0d0; }
+.trend-up { color: #34d399; } .trend-down { color: #f87171; } .trend-flat { color: #8b93a7; }
+.asterisk { color: #fbbf24; margin-left: 2px; cursor: help; font-weight: bold; }
+
+/* Debug mode */
+.debug-toggle { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 8px; background: #1a1f2b; color: #8b93a7; cursor: pointer; font-size: 12px; user-select: none; border: 1px solid #1a1f2b; }
+.debug-toggle:hover { color: #e7ebf3; }
+.debug-toggle.on { background: rgba(251,191,36,0.15); color: #fbbf24; border-color: rgba(251,191,36,0.35); }
+.debug-toggle .dot { width: 8px; height: 8px; border-radius: 50%; background: #3a4252; }
+.debug-toggle.on .dot { background: #fbbf24; box-shadow: 0 0 8px rgba(251,191,36,0.5); }
+.debuggable { position: relative; }
+body.debug .debuggable { cursor: help; outline: 1px dashed rgba(251,191,36,0.3); outline-offset: 2px; border-radius: 4px; }
+body.debug .debuggable:hover { outline-color: #fbbf24; background: rgba(251,191,36,0.04); }
+body.debug .debuggable::after { content: '?'; position: absolute; top: -6px; right: -6px; width: 16px; height: 16px; border-radius: 50%; background: #fbbf24; color: #0b0d12; font-size: 10px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+
+/* Debug panel */
+.debug-panel { position: fixed; top: 0; right: 0; width: 480px; height: 100vh; background: #11151e; border-left: 1px solid rgba(251,191,36,0.35); padding: 22px; overflow-y: auto; z-index: 1000; transform: translateX(100%); transition: transform 0.2s; box-shadow: -10px 0 40px rgba(0,0,0,0.5); }
+.debug-panel.open { transform: translateX(0); }
+.debug-panel .close { position: absolute; top: 12px; right: 14px; background: transparent; border: none; color: #8b93a7; font-size: 22px; cursor: pointer; }
+.debug-panel h3 { color: #fbbf24; font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 6px; }
+.debug-panel h2 { font-size: 18px; color: #f3f5fa; margin-bottom: 16px; margin-top: 4px; }
+.debug-panel .def-block { margin-bottom: 16px; padding-bottom: 14px; border-bottom: 1px solid #1a1f2b; }
+.debug-panel .def-block:last-child { border-bottom: none; }
+.debug-panel .def-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; color: #8b93a7; margin-bottom: 4px; }
+.debug-panel .formula { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 12.5px; background: #0e1219; padding: 10px 12px; border-radius: 6px; color: #c4cee0; overflow-x: auto; border-left: 2px solid #fbbf24; }
+.debug-panel .calc-step { font-family: ui-monospace, Menlo, monospace; font-size: 11.5px; color: #b9c0d0; padding: 3px 0; }
+.debug-panel .value { font-size: 24px; font-weight: 600; color: #fbbf24; font-variant-numeric: tabular-nums; }
+.debug-panel .caveat-box { background: rgba(248,113,113,0.08); border-left: 2px solid #f87171; padding: 10px 12px; border-radius: 4px; font-size: 12.5px; color: #fbb1b1; margin-top: 6px; }
+
+footer { margin-top: 40px; padding-top: 20px; border-top: 1px solid #1a1f2b; text-align: center; color: #6b7487; font-size: 11px; }
+
+.kpi-grid { display:grid; grid-template-columns: repeat(7,1fr); gap:12px; margin-bottom:22px; }
+.kpi { background:#11151e; border:1px solid #1a1f2b; border-radius:12px; padding:14px 16px; }
+.kpi .lbl { font-size:10px; text-transform:uppercase; letter-spacing:0.06em; color:#8b93a7; margin-bottom:6px; }
+.kpi .val { font-size:22px; font-weight:600; letter-spacing:-0.01em; }
+.kpi .sub { font-size:10px; color:#6b7487; margin-top:2px; }
+.search-bar { background:#11151e; border:1px solid #1a1f2b; border-radius:10px; padding:10px 14px; color:#e7ebf3; font-size:14px; width:260px; margin-right:10px; }
+.search-bar:focus { outline:none; border-color:#fb923c; }
+.filter-bar { display:flex; align-items:center; flex-wrap:wrap; gap:6px 4px; margin-bottom:18px; padding:12px 14px; background:#0e1219; border:1px solid #1a1f2b; border-radius:12px; }
+.filter-bar .search-bar { margin-right:6px; }
+.filter-chip { display:inline-block; padding:6px 12px; border-radius:999px; background:#1a1f2b; color:#8b93a7; font-size:12px; margin-right:8px; margin-bottom:4px; cursor:pointer; user-select:none; border:1px solid #1a1f2b; }
+.filter-chip.active { background:rgba(251,146,60,0.12); color:#fb923c; border-color:rgba(251,146,60,0.35); }
+.filter-chip:hover { color:#e7ebf3; }
+th.sort-asc::after { content:" ↑"; }
+th.sort-desc::after { content:" ↓"; }
+.low-reasons { font-size:11px; color:#cbd1de; max-width:230px; line-height:1.35; }
+.low-reasons .low-count { display:inline-block; min-width:20px; padding:1px 6px; border-radius:6px; background:rgba(248,113,113,0.12); color:#fca5a5; font-weight:600; margin-right:6px; font-variant-numeric:tabular-nums; }
+.low-reasons .low-text { color:#9ba3b6; }
+</style>
+</head><body><div class="wrap">
+
+<div class="header">
+  <div>
+    <h1>Drew AI — All Shops Sentiment</h1>
+    <p class="muted" style="margin-top:4px">Every shop that queried Drew AI · scored with tiered rubric · click a row for full analysis.</p>
+    <p class="micro muted" style="margin-top:6px">Metrics marked with <span class="asterisk">*</span> are auto-derived (heuristic). Toggle <strong style="color:#fbbf24">Debug mode</strong> to see definitions and calculation steps for any metric.</p>
+  </div>
+  <div style="text-align:right">
+    <div class="debug-toggle" id="debugBtn" onclick="toggleDebug()">
+      <span class="dot"></span>
+      <span>Debug mode: <span id="debugState">OFF</span></span>
+      <span class="micro muted">· press D</span>
+    </div>
+    <div class="muted small" style="margin-top:10px">
+      <div>Datamart: <span class="mono" style="color:#e7ebf3">drew_ai_datamart.csv</span></div>
+      <div>Generated 2026-05-05 11:11</div>
+    </div>
+  </div>
+</div>
+
+<div class="filter-bar">
+  <input class="search-bar" id="search" placeholder="Search shop name…" autocomplete="off">
+  <span class="filter-chip active" data-filter="all">All 78</span>
+  <span class="filter-chip" data-filter="active">≥3 queries (54)</span>
+  <span class="filter-chip" data-filter="power">≥20 queries (27)</span>
+  <span class="filter-chip" data-filter="detractor">NPS &lt; 0 (11)</span>
+  <span class="filter-chip" data-filter="promoter">NPS ≥ 20 (34)</span>
+  <span class="filter-chip" data-filter="errors">Has errors (24)</span>
+  <span class="filter-chip" data-filter="churned">Churned (1)</span>
+  <span class="filter-chip" data-filter="dormant">Dormant* (36)</span>
+  <span class="filter-chip" data-filter="improving">Improving (1)</span>
+  <span class="filter-chip" data-filter="declining">Declining (13)</span>
+</div>
+
+<div class="kpi-grid">
+  <div class="kpi debuggable" data-metric="total_queries"><div class="lbl">Total shops</div><div class="val" id="kpi-shops">78</div><div class="sub"><span id="kpi-active">54</span> with ≥3 queries</div></div>
+  <div class="kpi debuggable" data-metric="total_queries"><div class="lbl">Total queries</div><div class="val" id="kpi-queries">1,509</div></div>
+  <div class="kpi debuggable" data-metric="total_threads"><div class="lbl">Total threads</div><div class="val" id="kpi-threads">822</div></div>
+  <div class="kpi"><div class="lbl">Unique users</div><div class="val" id="kpi-users">125</div><div class="sub">across <span id="kpi-users-sub">all shops</span></div></div>
+  <div class="kpi debuggable" data-metric="mean"><div class="lbl">Avg score<span class="asterisk">*</span></div><div class="val" id="kpi-mean" style="color:#fb923c">6.64</div><div class="sub">query-weighted</div></div>
+  <div class="kpi debuggable" data-metric="nps"><div class="lbl">Overall NPS<span class="asterisk">*</span></div><div class="val" id="kpi-nps" style="color:#34d399">+26</div></div>
+  <div class="kpi debuggable" data-metric="churn_status"><div class="lbl">Churn</div><div class="val" id="kpi-churn" style="color:#c084fc">1</div><div class="sub">+ <span id="kpi-dormant">36</span> dormant* · <span id="kpi-errors">80</span> errors · <span id="kpi-silent">66</span> silent</div></div>
+</div>
+
+<div class="card">
+  <table id="shops-table">
+    <thead><tr>
+      <th data-sort="name">Shop / primary user</th>
+      <th class="num debuggable" data-sort="queries" data-metric="total_queries">Q's</th>
+      <th class="num debuggable" data-sort="threads" data-metric="total_threads">Threads</th>
+      <th class="num debuggable" data-sort="avgq" data-metric="avg_queries_per_thread">Avg q/t</th>
+      <th class="num debuggable" data-sort="users" data-metric="users_count">Users</th>
+      <th class="num debuggable" data-sort="weeks" data-metric="weeks_active">Weeks</th>
+      <th class="num debuggable" data-sort="mean" data-metric="mean">Mean*</th>
+      <th class="num sort-desc debuggable" data-sort="nps" data-metric="nps">NPS*</th>
+      <th class="num debuggable" data-sort="last" data-metric="last_score">Last*</th>
+      <th class="num debuggable" data-sort="trend" data-metric="trend">Trend*</th>
+      <th class="debuggable" data-sort="lowreasons" data-metric="low_reasons">Low-score patterns*</th>
+      <th data-sort="first">Date range</th>
+      <th class="num debuggable" data-sort="inactive" data-metric="days_inactive">Inactive</th>
+    </tr></thead>
+    <tbody>
+        <tr class="row" data-queries="193" data-threads="89" data-mean="6.78" data-weighted="7.15" data-nps="29" data-users="9" data-weeks="12" data-last="5" data-inactive="5" data-name="cava athleisure pvt ltd" data-churn="active" data-errors="9" data-silent="10" data-prom="66" data-det="10" data-trend="stable" data-lowcount="21" onclick="window.location='shops/cava-athleisure-pvt-ltd.html'">
+          <td>
+            <strong>CAVA Athleisure Pvt Ltd</strong>
+            
+            <span class="badge ok">active</span>
+             <span class="badge err">errors</span>
+            <div class="micro muted" style="margin-top:2px">nivedita@cavaathleisure.com · 44%</div>
+          </td>
+          <td class="num mono">193</td>
+          <td class="num mono">89</td>
+          <td class="num mono">2.17</td>
+          <td class="num mono">9</td>
+          <td class="num mono">12</td>
+          <td class="num"><span class="score-pill s6">6.8</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="nps-pill nps-good">+29</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="score-pill s5">5</span></td>
+          <td class="num"><span class="trend-flat">→ -0.5</span></td>
+          <td class="low-reasons" title="delivery-fail: &quot;Which Meta campaigns are winning? Which need attention?…&quot; | shallow: &quot;Give me sales breakup for all channels via unicommerce for t…&quot; | error: &quot;can you please do an RCA for today - 23rd March and let me k…&quot; | ack-only: &quot;can you do an RCA of yesterday - 26th April and compare it w…&quot; | scripted: &quot;Generate a full brokenness report HTML for CAVA Athleisure f…&quot;"><span class="low-count">21</span> <span class="low-text">delivery-fail ×8 · shallow ×6 · error ×5</span></td>
+          <td class="small muted">Feb 02 → Apr 30</td>
+          <td class="small muted">5d</td>
+        </tr>
+        
+        <tr class="row" data-queries="126" data-threads="62" data-mean="6.81" data-weighted="7.27" data-nps="37" data-users="7" data-weeks="8" data-last="7" data-inactive="11" data-name="femella" data-churn="active" data-errors="4" data-silent="14" data-prom="54" data-det="7" data-trend="new activity" data-lowcount="12" onclick="window.location='shops/femella.html'">
+          <td>
+            <strong>Femella</strong>
+            
+            <span class="badge ok">active</span>
+             <span class="badge err">errors</span>
+            <div class="micro muted" style="margin-top:2px">kavya@femellafashions.com · 25%</div>
+          </td>
+          <td class="num mono">126</td>
+          <td class="num mono">62</td>
+          <td class="num mono">2.03</td>
+          <td class="num mono">7</td>
+          <td class="num mono">8</td>
+          <td class="num"><span class="score-pill s6">6.8</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="nps-pill nps-good">+37</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="score-pill s7">7</span></td>
+          <td class="num"><span class="trend-up">● new</span></td>
+          <td class="low-reasons" title="delivery-fail: &quot;We need to analyse top statics ads which had more spends in …&quot; | error: &quot;Full picture of last 7 days marketing performance…&quot;"><span class="low-count">12</span> <span class="low-text">delivery-fail ×8 · error ×4</span></td>
+          <td class="small muted">Feb 14 → Apr 23</td>
+          <td class="small muted">11d</td>
+        </tr>
+        
+        <tr class="row" data-queries="86" data-threads="65" data-mean="6.34" data-weighted="6.59" data-nps="-10" data-users="1" data-weeks="10" data-last="4" data-inactive="7" data-name="supergut" data-churn="active" data-errors="1" data-silent="4" data-prom="12" data-det="21" data-trend="declining" data-lowcount="23" onclick="window.location='shops/supergut.html'">
+          <td>
+            <strong>Supergut</strong>
+            
+            <span class="badge ok">active</span>
+             <span class="badge err">errors</span>
+            <div class="micro muted" style="margin-top:2px">elisa@urlabs.com · 100%<span class="asterisk" title="Likely agency — primary user domain ≠ shop name">* agency</span></div>
+          </td>
+          <td class="num mono">86</td>
+          <td class="num mono">65</td>
+          <td class="num mono">1.32</td>
+          <td class="num mono">1</td>
+          <td class="num mono">10</td>
+          <td class="num"><span class="score-pill s6">6.3</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="nps-pill nps-mid">-10</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="score-pill s4">4</span></td>
+          <td class="num"><span class="trend-down">↓ -0.58</span></td>
+          <td class="low-reasons" title="shallow: &quot;You are running a scheduled automation for Supergut.
+
+## Ana…&quot; | delivery-fail: &quot;Analyze first-time customers for Shop ID 61560029282 over th…&quot; | error: &quot;You are running a scheduled automation for Supergut.
+
+## Ana…&quot; | ack-only: &quot;You are running a scheduled automation for Supergut.
+
+## Ana…&quot;"><span class="low-count">23</span> <span class="low-text">shallow ×20 · delivery-fail ×1 · error ×1</span></td>
+          <td class="small muted">Feb 10 → Apr 27</td>
+          <td class="small muted">7d</td>
+        </tr>
+        
+        <tr class="row" data-queries="83" data-threads="60" data-mean="5.78" data-weighted="6.19" data-nps="-16" data-users="3" data-weeks="4" data-last="4" data-inactive="2" data-name="unknown (56572149957)" data-churn="active" data-errors="16" data-silent="7" data-prom="14" data-det="27" data-trend="declining" data-lowcount="28" onclick="window.location='shops/unknown-56572149957.html'">
+          <td>
+            <strong>Unknown (56572149957)</strong><span class="asterisk" title="Shop name not in mapping file — derived from ID">*</span>
+            
+            <span class="badge ok">active</span>
+             <span class="badge err">errors</span>
+            <div class="micro muted" style="margin-top:2px">akshay@millionskart.com · 90%</div>
+          </td>
+          <td class="num mono">83</td>
+          <td class="num mono">60</td>
+          <td class="num mono">1.38</td>
+          <td class="num mono">3</td>
+          <td class="num mono">4</td>
+          <td class="num"><span class="score-pill s5">5.8</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="nps-pill nps-mid">-16</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="score-pill s4">4</span></td>
+          <td class="num"><span class="trend-down">↓ -0.69</span></td>
+          <td class="low-reasons" title="error: &quot;Analyse all of my meta ads account. 
+
+Which campaigns are pe…&quot; | delivery-fail: &quot;For shop_id 56572149957, I need to check if any of the follo…&quot; | scripted: &quot;I need to find all orders from the Peeperly store (shop_id: …&quot; | ack-only: &quot;Analyze the marketing performance of **27th April 2026 (yest…&quot; | shallow: &quot;Her Inner World
+Self Love Blossom
+Monochrome Dreams
+Midnight…&quot;"><span class="low-count">28</span> <span class="low-text">error ×16 · delivery-fail ×7 · scripted ×3</span></td>
+          <td class="small muted">Apr 09 → May 02</td>
+          <td class="small muted">2d</td>
+        </tr>
+        
+        <tr class="row" data-queries="72" data-threads="28" data-mean="6.25" data-weighted="6.93" data-nps="35" data-users="3" data-weeks="3" data-last="5" data-inactive="4" data-name="unknown (50901483694)" data-churn="active" data-errors="2" data-silent="2" data-prom="43" data-det="18" data-trend="declining" data-lowcount="14" onclick="window.location='shops/unknown-50901483694.html'">
+          <td>
+            <strong>Unknown (50901483694)</strong><span class="asterisk" title="Shop name not in mapping file — derived from ID">*</span>
+            
+            <span class="badge ok">active</span>
+             <span class="badge err">errors</span>
+            <div class="micro muted" style="margin-top:2px">nicholas@yuicy.de · 82%</div>
+          </td>
+          <td class="num mono">72</td>
+          <td class="num mono">28</td>
+          <td class="num mono">2.57</td>
+          <td class="num mono">3</td>
+          <td class="num mono">3</td>
+          <td class="num"><span class="score-pill s6">6.2</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="nps-pill nps-good">+35</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="score-pill s5">5</span></td>
+          <td class="num"><span class="trend-down">↓ -1.68</span></td>
+          <td class="low-reasons" title="shallow: &quot;ja sind erfasst in einem sheet.. kann ich das verbinden hier…&quot; | ack-only: &quot;Analyze OKR board and provide updated numbers + recommendati…&quot; | error: &quot;Das ist mein OKR Board für Q2 und meinen Zielen, die Zahlen …&quot; | delivery-fail: &quot;schau dir mal bitte unsere klaviyo funnel an. welche perform…&quot;"><span class="low-count">14</span> <span class="low-text">shallow ×7 · ack-only ×4 · error ×2</span></td>
+          <td class="small muted">Apr 14 → Apr 30</td>
+          <td class="small muted">4d</td>
+        </tr>
+        
+        <tr class="row" data-queries="65" data-threads="34" data-mean="6.38" data-weighted="7.11" data-nps="35" data-users="3" data-weeks="9" data-last="4" data-inactive="3" data-name="revo sunglasses" data-churn="active" data-errors="6" data-silent="1" data-prom="34" data-det="11" data-trend="declining" data-lowcount="12" onclick="window.location='shops/revo-sunglasses.html'">
+          <td>
+            <strong>Revo Sunglasses</strong>
+            
+            <span class="badge ok">active</span>
+             <span class="badge err">errors</span>
+            <div class="micro muted" style="margin-top:2px">kdurante@brobinson.com · 75%<span class="asterisk" title="Likely agency — primary user domain ≠ shop name">* agency</span></div>
+          </td>
+          <td class="num mono">65</td>
+          <td class="num mono">34</td>
+          <td class="num mono">1.91</td>
+          <td class="num mono">3</td>
+          <td class="num mono">9</td>
+          <td class="num"><span class="score-pill s6">6.4</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="nps-pill nps-good">+35</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="score-pill s4">4</span></td>
+          <td class="num"><span class="trend-down">↓ -3.0</span></td>
+          <td class="low-reasons" title="error: &quot;I need to check which of the following 100 email addresses a…&quot; | ack-only: &quot;can you review the full funnel performance of the discount c…&quot; | delivery-fail: &quot;dive deeper into begin checkout -&gt; payment drop off…&quot; | scripted: &quot;I need to check which of the following 100 email addresses a…&quot;"><span class="low-count">12</span> <span class="low-text">error ×6 · ack-only ×4 · delivery-fail ×2</span></td>
+          <td class="small muted">Feb 18 → May 01</td>
+          <td class="small muted">3d</td>
+        </tr>
+        
+        <tr class="row" data-queries="52" data-threads="51" data-mean="6.57" data-weighted="6.58" data-nps="-17" data-users="2" data-weeks="4" data-last="7" data-inactive="8" data-name="yourmedicals" data-churn="active" data-errors="1" data-silent="1" data-prom="0" data-det="9" data-trend="stable" data-lowcount="12" onclick="window.location='shops/yourmedicals.html'">
+          <td>
+            <strong>YourMedicals</strong>
+            
+            <span class="badge ok">active</span>
+             <span class="badge err">errors</span>
+            <div class="micro muted" style="margin-top:2px">shiv@yourmedicals.co.uk · 96%</div>
+          </td>
+          <td class="num mono">52</td>
+          <td class="num mono">51</td>
+          <td class="num mono">1.02</td>
+          <td class="num mono">2</td>
+          <td class="num mono">4</td>
+          <td class="num"><span class="score-pill s6">6.6</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="nps-pill nps-mid">-17</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="score-pill s7">7</span></td>
+          <td class="num"><span class="trend-flat">→ -0.0</span></td>
+          <td class="low-reasons" title="shallow: &quot;You are running a scheduled automation for YourMedicals.
+
+##…&quot; | error: &quot;You are running a scheduled automation for YourMedicals.
+
+##…&quot; | delivery-fail: &quot;You are running a scheduled automation for YourMedicals.
+
+##…&quot;"><span class="low-count">12</span> <span class="low-text">shallow ×10 · error ×1 · delivery-fail ×1</span></td>
+          <td class="small muted">Feb 10 → Apr 26</td>
+          <td class="small muted">8d</td>
+        </tr>
+        
+        <tr class="row" data-queries="51" data-threads="48" data-mean="6.15" data-weighted="6.2" data-nps="-29" data-users="1" data-weeks="4" data-last="5" data-inactive="3" data-name="unknown (28063100)" data-churn="active" data-errors="4" data-silent="0" data-prom="0" data-det="15" data-trend="declining" data-lowcount="16" onclick="window.location='shops/unknown-28063100.html'">
+          <td>
+            <strong>Unknown (28063100)</strong><span class="asterisk" title="Shop name not in mapping file — derived from ID">*</span>
+            
+            <span class="badge ok">active</span>
+             <span class="badge err">errors</span>
+            <div class="micro muted" style="margin-top:2px">hs@neesh.in · 100%</div>
+          </td>
+          <td class="num mono">51</td>
+          <td class="num mono">48</td>
+          <td class="num mono">1.06</td>
+          <td class="num mono">1</td>
+          <td class="num mono">4</td>
+          <td class="num"><span class="score-pill s6">6.2</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="nps-pill nps-bad">-29</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="score-pill s5">5</span></td>
+          <td class="num"><span class="trend-down">↓ -0.59</span></td>
+          <td class="low-reasons" title="ack-only: &quot;You are running a scheduled automation for NEESH.
+
+## Analys…&quot; | shallow: &quot;You are running a scheduled automation for NEESH.
+
+## Analys…&quot; | error: &quot;Shop ID: 28063100. Currency: INR. Timezone: Asia/Kolkata.
+
+Q…&quot;"><span class="low-count">16</span> <span class="low-text">ack-only ×7 · shallow ×5 · error ×4</span></td>
+          <td class="small muted">Apr 10 → May 02</td>
+          <td class="small muted">3d</td>
+        </tr>
+        
+        <tr class="row" data-queries="43" data-threads="20" data-mean="6.6" data-weighted="7.21" data-nps="44" data-users="3" data-weeks="4" data-last="7" data-inactive="25" data-name="maev" data-churn="dormant*" data-errors="3" data-silent="1" data-prom="22" data-det="3" data-trend="went silent" data-lowcount="5" onclick="window.location='shops/maev.html'">
+          <td>
+            <strong>Maev</strong>
+            
+            <span class="badge dormant">dormant*</span>
+             <span class="badge err">errors</span>
+            <div class="micro muted" style="margin-top:2px">katie@meetmaev.com · 58%</div>
+          </td>
+          <td class="num mono">43</td>
+          <td class="num mono">20</td>
+          <td class="num mono">2.15</td>
+          <td class="num mono">3</td>
+          <td class="num mono">4</td>
+          <td class="num"><span class="score-pill s6">6.6</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="nps-pill nps-good">+44</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="score-pill s7">7</span></td>
+          <td class="num"><span class="trend-down">— silent</span></td>
+          <td class="low-reasons" title="error: &quot;Analyze new customer acquisition patterns for Maev (shop_id:…&quot; | delivery-fail: &quot;We have always been a subscription ONLY brand on our DTC sit…&quot;"><span class="low-count">5</span> <span class="low-text">error ×3 · delivery-fail ×2</span></td>
+          <td class="small muted">Mar 21 → Apr 09</td>
+          <td class="small muted">25d</td>
+        </tr>
+        
+        <tr class="row" data-queries="43" data-threads="23" data-mean="6.0" data-weighted="7.19" data-nps="16" data-users="1" data-weeks="5" data-last="5" data-inactive="2" data-name="kono nutrition" data-churn="active" data-errors="4" data-silent="2" data-prom="18" data-det="11" data-trend="declining" data-lowcount="10" onclick="window.location='shops/kono-nutrition.html'">
+          <td>
+            <strong>KONO Nutrition</strong>
+            
+            <span class="badge ok">active</span>
+             <span class="badge err">errors</span>
+            <div class="micro muted" style="margin-top:2px">zhardin@kononutrition.com · 100%</div>
+          </td>
+          <td class="num mono">43</td>
+          <td class="num mono">23</td>
+          <td class="num mono">1.87</td>
+          <td class="num mono">1</td>
+          <td class="num mono">5</td>
+          <td class="num"><span class="score-pill s6">6.0</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="nps-pill nps-good">+16</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="score-pill s5">5</span></td>
+          <td class="num"><span class="trend-down">↓ -0.83</span></td>
+          <td class="low-reasons" title="shallow: &quot;You are running a scheduled automation for KONO Nutrition.
+
+…&quot; | error: &quot;I need to extract ALL rows for the &quot;High Priority: One-and-D…&quot; | scripted: &quot;I need to find how many first-time customers were acquired t…&quot;"><span class="low-count">10</span> <span class="low-text">shallow ×6 · error ×4 · scripted ×2</span></td>
+          <td class="small muted">Mar 30 → May 02</td>
+          <td class="small muted">2d</td>
+        </tr>
+        
+        <tr class="row" data-queries="39" data-threads="17" data-mean="6.94" data-weighted="7.31" data-nps="41" data-users="2" data-weeks="6" data-last="5" data-inactive="6" data-name="little&#x27;s coffee" data-churn="unsubscribed" data-errors="1" data-silent="2" data-prom="18" data-det="2" data-trend="stable" data-lowcount="2" onclick="window.location='shops/little-s-coffee.html'">
+          <td>
+            <strong>Little&#x27;s Coffee</strong>
+            
+            <span class="badge churned">unsubscribed</span>
+             <span class="badge err">errors</span>
+            <div class="micro muted" style="margin-top:2px">pam@brand-hackers.co · 67%<span class="asterisk" title="Likely agency — primary user domain ≠ shop name">* agency</span></div>
+          </td>
+          <td class="num mono">39</td>
+          <td class="num mono">17</td>
+          <td class="num mono">2.29</td>
+          <td class="num mono">2</td>
+          <td class="num mono">6</td>
+          <td class="num"><span class="score-pill s6">6.9</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="nps-pill nps-good">+41</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="score-pill s5">5</span></td>
+          <td class="num"><span class="trend-flat">→ +0.0</span></td>
+          <td class="low-reasons" title="scripted: &quot;I need to calculate the churn rate for &quot;pick and mix&quot; produc…&quot; | error: &quot;I need to calculate the churn rate for &quot;pick and mix&quot; produc…&quot; | shallow: &quot;What is the order mix by: 
+
+Single jar
+3-pack
+6-pack (or oth…&quot;"><span class="low-count">2</span> <span class="low-text">scripted ×1 · error ×1 · shallow ×1</span></td>
+          <td class="small muted">Mar 03 → Apr 28</td>
+          <td class="small muted">6d</td>
+        </tr>
+        
+        <tr class="row" data-queries="39" data-threads="39" data-mean="6.33" data-weighted="6.33" data-nps="-28" data-users="1" data-weeks="4" data-last="7" data-inactive="9" data-name="voylla" data-churn="active" data-errors="2" data-silent="2" data-prom="0" data-det="11" data-trend="stable" data-lowcount="13" onclick="window.location='shops/voylla.html'">
+          <td>
+            <strong>VOYLLA</strong>
+            
+            <span class="badge ok">active</span>
+             <span class="badge err">errors</span>
+            <div class="micro muted" style="margin-top:2px">brijpal.singh@voylla.com · 100%</div>
+          </td>
+          <td class="num mono">39</td>
+          <td class="num mono">39</td>
+          <td class="num mono">1.0</td>
+          <td class="num mono">1</td>
+          <td class="num mono">4</td>
+          <td class="num"><span class="score-pill s6">6.3</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="nps-pill nps-bad">-28</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="score-pill s7">7</span></td>
+          <td class="num"><span class="trend-flat">→ +0.0</span></td>
+          <td class="low-reasons" title="shallow: &quot;You are running a scheduled automation for VOYLLA.
+
+## Analy…&quot; | error: &quot;You are running a scheduled automation for VOYLLA.
+
+## Analy…&quot;"><span class="low-count">13</span> <span class="low-text">shallow ×11 · error ×2</span></td>
+          <td class="small muted">Feb 19 → Apr 26</td>
+          <td class="small muted">9d</td>
+        </tr>
+        
+        <tr class="row" data-queries="38" data-threads="18" data-mean="6.89" data-weighted="7.34" data-nps="47" data-users="4" data-weeks="7" data-last="7" data-inactive="11" data-name="zouk" data-churn="active" data-errors="0" data-silent="1" data-prom="20" data-det="2" data-trend="declining" data-lowcount="3" onclick="window.location='shops/zouk.html'">
+          <td>
+            <strong>Zouk</strong>
+            
+            <span class="badge ok">active</span>
+            
+            <div class="micro muted" style="margin-top:2px">samantha.dcosta@zouk.co.in · 63%</div>
+          </td>
+          <td class="num mono">38</td>
+          <td class="num mono">18</td>
+          <td class="num mono">2.11</td>
+          <td class="num mono">4</td>
+          <td class="num mono">7</td>
+          <td class="num"><span class="score-pill s6">6.9</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="nps-pill nps-good">+47</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="score-pill s7">7</span></td>
+          <td class="num"><span class="trend-down">↓ -0.5</span></td>
+          <td class="low-reasons" title="delivery-fail: &quot;If i have to increase my repeat customer ordering from last …&quot; | shallow: &quot;Can you explain how much % of my repeat users see Zouk ads (…&quot;"><span class="low-count">3</span> <span class="low-text">delivery-fail ×2 · shallow ×1</span></td>
+          <td class="small muted">Feb 18 → Apr 23</td>
+          <td class="small muted">11d</td>
+        </tr>
+        
+        <tr class="row" data-queries="37" data-threads="12" data-mean="6.67" data-weighted="7.43" data-nps="46" data-users="1" data-weeks="8" data-last="4" data-inactive="3" data-name="ollie" data-churn="active" data-errors="3" data-silent="3" data-prom="25" data-det="8" data-trend="improving" data-lowcount="4" onclick="window.location='shops/ollie.html'">
+          <td>
+            <strong>Ollie</strong>
+            
+            <span class="badge ok">active</span>
+             <span class="badge err">errors</span>
+            <div class="micro muted" style="margin-top:2px">eric@briopg.com · 100%<span class="asterisk" title="Likely agency — primary user domain ≠ shop name">* agency</span></div>
+          </td>
+          <td class="num mono">37</td>
+          <td class="num mono">12</td>
+          <td class="num mono">3.08</td>
+          <td class="num mono">1</td>
+          <td class="num mono">8</td>
+          <td class="num"><span class="score-pill s6">6.7</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="nps-pill nps-good">+46</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="score-pill s4">4</span></td>
+          <td class="num"><span class="trend-up">↑ +0.67</span></td>
+          <td class="low-reasons" title="error: &quot;Extract ALL Shopify orders for 2026-04-07 through 2026-04-09…&quot; | ack-only: &quot;if we continue growing subscriptions at our current rate? ho…&quot;"><span class="low-count">4</span> <span class="low-text">error ×3 · ack-only ×1</span></td>
+          <td class="small muted">Feb 19 → May 01</td>
+          <td class="small muted">3d</td>
+        </tr>
+        
+        <tr class="row" data-queries="35" data-threads="21" data-mean="6.76" data-weighted="7.06" data-nps="26" data-users="2" data-weeks="3" data-last="7" data-inactive="10" data-name="unknown (76584321221)" data-churn="active" data-errors="3" data-silent="2" data-prom="12" data-det="3" data-trend="stable" data-lowcount="4" onclick="window.location='shops/unknown-76584321221.html'">
+          <td>
+            <strong>Unknown (76584321221)</strong><span class="asterisk" title="Shop name not in mapping file — derived from ID">*</span>
+            
+            <span class="badge ok">active</span>
+             <span class="badge err">errors</span>
+            <div class="micro muted" style="margin-top:2px">clearlyfindia@gmail.com · 83%</div>
+          </td>
+          <td class="num mono">35</td>
+          <td class="num mono">21</td>
+          <td class="num mono">1.67</td>
+          <td class="num mono">2</td>
+          <td class="num mono">3</td>
+          <td class="num"><span class="score-pill s6">6.8</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="nps-pill nps-good">+26</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="score-pill s7">7</span></td>
+          <td class="num"><span class="trend-flat">→ +0.3</span></td>
+          <td class="low-reasons" title="error: &quot;Where is my website traffic coming from?…&quot; | shallow: &quot;https://peeperly.in/pages/mandalas-by-mallika
+
+
+I have launc…&quot; | delivery-fail: &quot;Give the complete SEO, AEO, GEO action plan with actionable …&quot;"><span class="low-count">4</span> <span class="low-text">error ×2 · shallow ×1 · delivery-fail ×1</span></td>
+          <td class="small muted">Apr 09 → Apr 24</td>
+          <td class="small muted">10d</td>
+        </tr>
+        
+        <tr class="row" data-queries="34" data-threads="6" data-mean="7.33" data-weighted="7.88" data-nps="88" data-users="2" data-weeks="3" data-last="7" data-inactive="12" data-name="jolicare" data-churn="active" data-errors="0" data-silent="0" data-prom="30" data-det="0" data-trend="declining" data-lowcount="0" onclick="window.location='shops/jolicare.html'">
+          <td>
+            <strong>Jolicare</strong>
+            
+            <span class="badge ok">active</span>
+            
+            <div class="micro muted" style="margin-top:2px">jinyean@airdagroup.com · 59%<span class="asterisk" title="Likely agency — primary user domain ≠ shop name">* agency</span></div>
+          </td>
+          <td class="num mono">34</td>
+          <td class="num mono">6</td>
+          <td class="num mono">5.67</td>
+          <td class="num mono">2</td>
+          <td class="num mono">3</td>
+          <td class="num"><span class="score-pill s7">7.3</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="nps-pill nps-good">+88</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="score-pill s7">7</span></td>
+          <td class="num"><span class="trend-down">↓ -1.0</span></td>
+          <td class="low-reasons" title=""><span class="muted">—</span></td>
+          <td class="small muted">Apr 01 → Apr 22</td>
+          <td class="small muted">12d</td>
+        </tr>
+        
+        <tr class="row" data-queries="28" data-threads="7" data-mean="6.86" data-weighted="7.68" data-nps="79" data-users="3" data-weeks="5" data-last="6" data-inactive="13" data-name="passage du dsir" data-churn="active" data-errors="1" data-silent="1" data-prom="23" data-det="1" data-trend="new activity" data-lowcount="2" onclick="window.location='shops/passage-du-d-sir.html'">
+          <td>
+            <strong>Passage du Dsir</strong>
+            
+            <span class="badge ok">active</span>
+             <span class="badge err">errors</span>
+            <div class="micro muted" style="margin-top:2px">marion@passagedudesir.fr · 68%</div>
+          </td>
+          <td class="num mono">28</td>
+          <td class="num mono">7</td>
+          <td class="num mono">4.0</td>
+          <td class="num mono">3</td>
+          <td class="num mono">5</td>
+          <td class="num"><span class="score-pill s6">6.9</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="nps-pill nps-good">+79</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="score-pill s6">6</span></td>
+          <td class="num"><span class="trend-up">● new</span></td>
+          <td class="low-reasons" title="error: &quot;show me some performance KPIS for the past year…&quot; | shallow: &quot;Build a full performance snapshot HTML with my Splio data.…&quot;"><span class="low-count">2</span> <span class="low-text">error ×1 · shallow ×1</span></td>
+          <td class="small muted">Feb 12 → Apr 21</td>
+          <td class="small muted">13d</td>
+        </tr>
+        
+        <tr class="row" data-queries="28" data-threads="5" data-mean="8.2" data-weighted="8.61" data-nps="96" data-users="2" data-weeks="2" data-last="8" data-inactive="67" data-name="henri-lloyd" data-churn="dormant*" data-errors="0" data-silent="0" data-prom="27" data-det="0" data-trend="no recent data" data-lowcount="0" onclick="window.location='shops/henri-lloyd.html'">
+          <td>
+            <strong>Henri-Lloyd</strong>
+            
+            <span class="badge dormant">dormant*</span>
+            
+            <div class="micro muted" style="margin-top:2px">manchesterofficehl@gmail.com · 68%<span class="asterisk" title="Likely agency — primary user domain ≠ shop name">* agency</span></div>
+          </td>
+          <td class="num mono">28</td>
+          <td class="num mono">5</td>
+          <td class="num mono">5.6</td>
+          <td class="num mono">2</td>
+          <td class="num mono">2</td>
+          <td class="num"><span class="score-pill s8">8.2</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="nps-pill nps-good">+96</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="score-pill s8">8</span></td>
+          <td class="num"><span class="muted">—</span></td>
+          <td class="low-reasons" title=""><span class="muted">—</span></td>
+          <td class="small muted">Feb 18 → Feb 26</td>
+          <td class="small muted">67d</td>
+        </tr>
+        
+        <tr class="row" data-queries="26" data-threads="17" data-mean="6.06" data-weighted="6.69" data-nps="15" data-users="1" data-weeks="5" data-last="5" data-inactive="4" data-name="gdlc retail private limited" data-churn="active" data-errors="6" data-silent="0" data-prom="10" data-det="6" data-trend="stable" data-lowcount="7" onclick="window.location='shops/gdlc-retail-private-limited.html'">
+          <td>
+            <strong>GDLC Retail Private Limited</strong>
+            
+            <span class="badge ok">active</span>
+             <span class="badge err">errors</span>
+            <div class="micro muted" style="margin-top:2px">puneetjindal.11@gmail.com · 100%<span class="asterisk" title="Likely agency — primary user domain ≠ shop name">* agency</span></div>
+          </td>
+          <td class="num mono">26</td>
+          <td class="num mono">17</td>
+          <td class="num mono">1.53</td>
+          <td class="num mono">1</td>
+          <td class="num mono">5</td>
+          <td class="num"><span class="score-pill s6">6.1</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="nps-pill nps-good">+15</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="score-pill s5">5</span></td>
+          <td class="num"><span class="trend-flat">→ -0.0</span></td>
+          <td class="low-reasons" title="error: &quot;give me which products my money is spend on in catalog campa…&quot; | shallow: &quot;Download all orders from 1 Jan to 31 March 2026 from shopify…&quot;"><span class="low-count">7</span> <span class="low-text">error ×6 · shallow ×1</span></td>
+          <td class="small muted">Mar 16 → Apr 30</td>
+          <td class="small muted">4d</td>
+        </tr>
+        
+        <tr class="row" data-queries="24" data-threads="6" data-mean="7.0" data-weighted="7.29" data-nps="46" data-users="3" data-weeks="3" data-last="5" data-inactive="55" data-name="mission ready safety" data-churn="dormant*" data-errors="0" data-silent="0" data-prom="13" data-det="2" data-trend="no recent data" data-lowcount="2" onclick="window.location='shops/mission-ready-safety.html'">
+          <td>
+            <strong>Mission Ready Safety</strong>
+            
+            <span class="badge dormant">dormant*</span>
+            
+            <div class="micro muted" style="margin-top:2px">dhanesh@cybez.com · 79%<span class="asterisk" title="Likely agency — primary user domain ≠ shop name">* agency</span></div>
+          </td>
+          <td class="num mono">24</td>
+          <td class="num mono">6</td>
+          <td class="num mono">4.0</td>
+          <td class="num mono">3</td>
+          <td class="num mono">3</td>
+          <td class="num"><span class="score-pill s7">7.0</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="nps-pill nps-good">+46</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="score-pill s5">5</span></td>
+          <td class="num"><span class="muted">—</span></td>
+          <td class="low-reasons" title="shallow: &quot;can you share the list of Google Ad accounts under the cybez…&quot; | delivery-fail: &quot;Account ID: 974-777-8311…&quot;"><span class="low-count">2</span> <span class="low-text">shallow ×1 · delivery-fail ×1</span></td>
+          <td class="small muted">Feb 19 → Mar 10</td>
+          <td class="small muted">55d</td>
+        </tr>
+        
+        <tr class="row" data-queries="24" data-threads="5" data-mean="7.6" data-weighted="8.33" data-nps="83" data-users="1" data-weeks="4" data-last="7" data-inactive="19" data-name="hellobello" data-churn="active" data-errors="0" data-silent="0" data-prom="20" data-det="0" data-trend="went silent" data-lowcount="1" onclick="window.location='shops/hellobello.html'">
+          <td>
+            <strong>HelloBello</strong>
+            
+            <span class="badge ok">active</span>
+            
+            <div class="micro muted" style="margin-top:2px">beatrice.dengler@hellobello.at · 100%</div>
+          </td>
+          <td class="num mono">24</td>
+          <td class="num mono">5</td>
+          <td class="num mono">4.8</td>
+          <td class="num mono">1</td>
+          <td class="num mono">4</td>
+          <td class="num"><span class="score-pill s7">7.6</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="nps-pill nps-good">+83</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="score-pill s7">7</span></td>
+          <td class="num"><span class="trend-down">— silent</span></td>
+          <td class="low-reasons" title="shallow: &quot;aber wie genau beeinflusst es die Analyse der LTV Daten mit …&quot;"><span class="low-count">1</span> <span class="low-text">shallow ×1</span></td>
+          <td class="small muted">Feb 23 → Apr 15</td>
+          <td class="small muted">19d</td>
+        </tr>
+        
+        <tr class="row" data-queries="23" data-threads="23" data-mean="6.17" data-weighted="6.17" data-nps="-30" data-users="1" data-weeks="4" data-last="5" data-inactive="5" data-name="best4pets" data-churn="active" data-errors="0" data-silent="0" data-prom="0" data-det="7" data-trend="declining" data-lowcount="10" onclick="window.location='shops/best4pets.html'">
+          <td>
+            <strong>Best4Pets</strong>
+            
+            <span class="badge ok">active</span>
+            
+            <div class="micro muted" style="margin-top:2px">best4pets.in@gmail.com · 100%<span class="asterisk" title="Likely agency — primary user domain ≠ shop name">* agency</span></div>
+          </td>
+          <td class="num mono">23</td>
+          <td class="num mono">23</td>
+          <td class="num mono">1.0</td>
+          <td class="num mono">1</td>
+          <td class="num mono">4</td>
+          <td class="num"><span class="score-pill s6">6.2</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="nps-pill nps-bad">-30</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="score-pill s5">5</span></td>
+          <td class="num"><span class="trend-down">↓ -1.14</span></td>
+          <td class="low-reasons" title="shallow: &quot;You are running a scheduled automation for Best4Pets.
+
+## An…&quot; | ack-only: &quot;You are running a scheduled automation for Best4Pets.
+
+## An…&quot; | delivery-fail: &quot;You are running a scheduled automation for Best4Pets.
+
+## An…&quot;"><span class="low-count">10</span> <span class="low-text">shallow ×7 · ack-only ×2 · delivery-fail ×1</span></td>
+          <td class="small muted">Feb 15 → Apr 30</td>
+          <td class="small muted">5d</td>
+        </tr>
+        
+        <tr class="row" data-queries="22" data-threads="9" data-mean="7.22" data-weighted="7.23" data-nps="23" data-users="1" data-weeks="3" data-last="7" data-inactive="62" data-name="the cai store" data-churn="dormant*" data-errors="0" data-silent="2" data-prom="5" data-det="0" data-trend="no recent data" data-lowcount="0" onclick="window.location='shops/the-cai-store.html'">
+          <td>
+            <strong>The CAI Store</strong>
+            
+            <span class="badge dormant">dormant*</span>
+            
+            <div class="micro muted" style="margin-top:2px">anujshah@gobeyondads.com · 100%<span class="asterisk" title="Likely agency — primary user domain ≠ shop name">* agency</span></div>
+          </td>
+          <td class="num mono">22</td>
+          <td class="num mono">9</td>
+          <td class="num mono">2.44</td>
+          <td class="num mono">1</td>
+          <td class="num mono">3</td>
+          <td class="num"><span class="score-pill s7">7.2</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="nps-pill nps-good">+23</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="score-pill s7">7</span></td>
+          <td class="num"><span class="muted">—</span></td>
+          <td class="low-reasons" title=""><span class="muted">—</span></td>
+          <td class="small muted">Feb 10 → Mar 04</td>
+          <td class="small muted">62d</td>
+        </tr>
+        
+        <tr class="row" data-queries="22" data-threads="5" data-mean="6.8" data-weighted="7.32" data-nps="36" data-users="2" data-weeks="4" data-last="8" data-inactive="19" data-name="edasi" data-churn="active" data-errors="0" data-silent="1" data-prom="9" data-det="1" data-trend="went silent" data-lowcount="1" onclick="window.location='shops/edasi.html'">
+          <td>
+            <strong>EDASI</strong>
+            
+            <span class="badge ok">active</span>
+            
+            <div class="micro muted" style="margin-top:2px">gleopardi@gmail.com · 73%<span class="asterisk" title="Likely agency — primary user domain ≠ shop name">* agency</span></div>
+          </td>
+          <td class="num mono">22</td>
+          <td class="num mono">5</td>
+          <td class="num mono">4.4</td>
+          <td class="num mono">2</td>
+          <td class="num mono">4</td>
+          <td class="num"><span class="score-pill s6">6.8</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="nps-pill nps-good">+36</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="score-pill s8">8</span></td>
+          <td class="num"><span class="trend-down">— silent</span></td>
+          <td class="low-reasons" title="shallow: &quot;Como puedo volver a una conversación o query anteior que utv…&quot;"><span class="low-count">1</span> <span class="low-text">shallow ×1</span></td>
+          <td class="small muted">Mar 12 → Apr 15</td>
+          <td class="small muted">19d</td>
+        </tr>
+        
+        <tr class="row" data-queries="22" data-threads="16" data-mean="5.75" data-weighted="6.32" data-nps="0" data-users="2" data-weeks="4" data-last="5" data-inactive="8" data-name="unknown (27128168533)" data-churn="active" data-errors="3" data-silent="2" data-prom="8" data-det="8" data-trend="declining" data-lowcount="9" onclick="window.location='shops/unknown-27128168533.html'">
+          <td>
+            <strong>Unknown (27128168533)</strong><span class="asterisk" title="Shop name not in mapping file — derived from ID">*</span>
+            
+            <span class="badge ok">active</span>
+             <span class="badge err">errors</span>
+            <div class="micro muted" style="margin-top:2px">sam@tahiliya.com · 91%</div>
+          </td>
+          <td class="num mono">22</td>
+          <td class="num mono">16</td>
+          <td class="num mono">1.38</td>
+          <td class="num mono">2</td>
+          <td class="num mono">4</td>
+          <td class="num"><span class="score-pill s5">5.8</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="nps-pill nps-mid">+0</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="score-pill s5">5</span></td>
+          <td class="num"><span class="trend-down">↓ -1.09</span></td>
+          <td class="low-reasons" title="shallow: &quot;You are running a scheduled automation for Tahiliya.
+
+## Ana…&quot; | error: &quot;For shop_id 27128168533 (Tahiliya), I need customer health m…&quot; | scripted: &quot;For shop_id 27128168533 (Tahiliya), I need customer health m…&quot; | delivery-fail: &quot;Context:
+
+We have identified the following SKUs as top-perfo…&quot; | ack-only: &quot;You are running a scheduled automation for Tahiliya.
+
+## Ana…&quot;"><span class="low-count">9</span> <span class="low-text">shallow ×4 · error ×3 · scripted ×2</span></td>
+          <td class="small muted">Apr 10 → Apr 27</td>
+          <td class="small muted">8d</td>
+        </tr>
+        
+        <tr class="row" data-queries="22" data-threads="5" data-mean="7.2" data-weighted="7.77" data-nps="82" data-users="1" data-weeks="2" data-last="7" data-inactive="47" data-name="beautywiseshop" data-churn="dormant*" data-errors="0" data-silent="0" data-prom="18" data-det="0" data-trend="no recent data" data-lowcount="1" onclick="window.location='shops/beautywiseshop.html'">
+          <td>
+            <strong>Beautywiseshop</strong>
+            
+            <span class="badge dormant">dormant*</span>
+            
+            <div class="micro muted" style="margin-top:2px">dhwanibhuwalka26@gmail.com · 100%<span class="asterisk" title="Likely agency — primary user domain ≠ shop name">* agency</span></div>
+          </td>
+          <td class="num mono">22</td>
+          <td class="num mono">5</td>
+          <td class="num mono">4.4</td>
+          <td class="num mono">1</td>
+          <td class="num mono">2</td>
+          <td class="num"><span class="score-pill s7">7.2</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="nps-pill nps-good">+82</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="score-pill s7">7</span></td>
+          <td class="num"><span class="muted">—</span></td>
+          <td class="low-reasons" title="delivery-fail: &quot;Show me our customer segments - who are our champions vs at-…&quot;"><span class="low-count">1</span> <span class="low-text">delivery-fail ×1</span></td>
+          <td class="small muted">Mar 10 → Mar 18</td>
+          <td class="small muted">47d</td>
+        </tr>
+        
+        <tr class="row" data-queries="21" data-threads="7" data-mean="7.29" data-weighted="8.0" data-nps="71" data-users="3" data-weeks="5" data-last="4" data-inactive="13" data-name="brain ritual¨" data-churn="active" data-errors="2" data-silent="3" data-prom="16" data-det="1" data-trend="new activity" data-lowcount="1" onclick="window.location='shops/brain-ritual.html'">
+          <td>
+            <strong>Brain Ritual¨</strong>
+            
+            <span class="badge ok">active</span>
+             <span class="badge err">errors</span>
+            <div class="micro muted" style="margin-top:2px">admin@brainritual.com · 38%</div>
+          </td>
+          <td class="num mono">21</td>
+          <td class="num mono">7</td>
+          <td class="num mono">3.0</td>
+          <td class="num mono">3</td>
+          <td class="num mono">5</td>
+          <td class="num"><span class="score-pill s7">7.3</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="nps-pill nps-good">+71</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="score-pill s4">4</span></td>
+          <td class="num"><span class="trend-up">● new</span></td>
+          <td class="low-reasons" title="error: &quot;Build a full performance snapshot HTML with my Klaviyo data.…&quot;"><span class="low-count">1</span> <span class="low-text">error ×1</span></td>
+          <td class="small muted">Feb 27 → Apr 21</td>
+          <td class="small muted">13d</td>
+        </tr>
+        
+        <tr class="row" data-queries="17" data-threads="7" data-mean="7.29" data-weighted="7.82" data-nps="65" data-users="1" data-weeks="1" data-last="8" data-inactive="66" data-name="unknown (5800132681)" data-churn="dormant*" data-errors="0" data-silent="0" data-prom="11" data-det="0" data-trend="no recent data" data-lowcount="2" onclick="window.location='shops/unknown-5800132681.html'">
+          <td>
+            <strong>Unknown (5800132681)</strong><span class="asterisk" title="Shop name not in mapping file — derived from ID">*</span>
+            
+            <span class="badge dormant">dormant*</span>
+            
+            <div class="micro muted" style="margin-top:2px">glovegludigitalmarketing@gmail.c · 100%</div>
+          </td>
+          <td class="num mono">17</td>
+          <td class="num mono">7</td>
+          <td class="num mono">2.43</td>
+          <td class="num mono">1</td>
+          <td class="num mono">1</td>
+          <td class="num"><span class="score-pill s7">7.3</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="nps-pill nps-good">+65</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="score-pill s8">8</span></td>
+          <td class="num"><span class="muted">—</span></td>
+          <td class="low-reasons" title="delivery-fail: &quot;what is my general repurchase rate over 3, 6 and 12 months…&quot; | shallow: &quot;is there anywhere I can input other marketing costs so i can…&quot;"><span class="low-count">2</span> <span class="low-text">delivery-fail ×1 · shallow ×1</span></td>
+          <td class="small muted">Feb 26 → Feb 27</td>
+          <td class="small muted">66d</td>
+        </tr>
+        
+        <tr class="row" data-queries="15" data-threads="7" data-mean="7.43" data-weighted="7.67" data-nps="67" data-users="1" data-weeks="3" data-last="7" data-inactive="33" data-name="5mc2¨" data-churn="dormant*" data-errors="0" data-silent="0" data-prom="10" data-det="0" data-trend="no recent data" data-lowcount="0" onclick="window.location='shops/5mc2.html'">
+          <td>
+            <strong>5mc2¨</strong>
+            
+            <span class="badge dormant">dormant*</span>
+            
+            <div class="micro muted" style="margin-top:2px">andrea@5mc2.com · 100%</div>
+          </td>
+          <td class="num mono">15</td>
+          <td class="num mono">7</td>
+          <td class="num mono">2.14</td>
+          <td class="num mono">1</td>
+          <td class="num mono">3</td>
+          <td class="num"><span class="score-pill s7">7.4</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="nps-pill nps-good">+67</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="score-pill s7">7</span></td>
+          <td class="num"><span class="muted">—</span></td>
+          <td class="low-reasons" title=""><span class="muted">—</span></td>
+          <td class="small muted">Feb 19 → Apr 01</td>
+          <td class="small muted">33d</td>
+        </tr>
+        
+        <tr class="row" data-queries="14" data-threads="6" data-mean="6.83" data-weighted="7.43" data-nps="57" data-users="1" data-weeks="2" data-last="8" data-inactive="54" data-name="altruist. dermatologist sunscreen" data-churn="dormant*" data-errors="1" data-silent="1" data-prom="9" data-det="1" data-trend="no recent data" data-lowcount="1" onclick="window.location='shops/altruist-dermatologist-sunscreen.html'">
+          <td>
+            <strong>Altruist. Dermatologist Sunscreen</strong>
+            
+            <span class="badge dormant">dormant*</span>
+             <span class="badge err">errors</span>
+            <div class="micro muted" style="margin-top:2px">hello@juno-six.com · 100%<span class="asterisk" title="Likely agency — primary user domain ≠ shop name">* agency</span></div>
+          </td>
+          <td class="num mono">14</td>
+          <td class="num mono">6</td>
+          <td class="num mono">2.33</td>
+          <td class="num mono">1</td>
+          <td class="num mono">2</td>
+          <td class="num"><span class="score-pill s6">6.8</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="nps-pill nps-good">+57</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="score-pill s8">8</span></td>
+          <td class="num"><span class="muted">—</span></td>
+          <td class="low-reasons" title="error: &quot;Give me a deep analysis of Oily Skin Cream SPF50 50ml, inclu…&quot;"><span class="low-count">1</span> <span class="low-text">error ×1</span></td>
+          <td class="small muted">Mar 03 → Mar 11</td>
+          <td class="small muted">54d</td>
+        </tr>
+        
+        <tr class="row" data-queries="11" data-threads="5" data-mean="7.4" data-weighted="7.45" data-nps="45" data-users="2" data-weeks="2" data-last="8" data-inactive="21" data-name="jolicare int" data-churn="active" data-errors="0" data-silent="1" data-prom="5" data-det="0" data-trend="went silent" data-lowcount="0" onclick="window.location='shops/jolicare-int.html'">
+          <td>
+            <strong>Jolicare INT</strong>
+            
+            <span class="badge ok">active</span>
+            
+            <div class="micro muted" style="margin-top:2px">jinyean@airdagroup.com · 82%<span class="asterisk" title="Likely agency — primary user domain ≠ shop name">* agency</span></div>
+          </td>
+          <td class="num mono">11</td>
+          <td class="num mono">5</td>
+          <td class="num mono">2.2</td>
+          <td class="num mono">2</td>
+          <td class="num mono">2</td>
+          <td class="num"><span class="score-pill s7">7.4</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="nps-pill nps-good">+45</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="score-pill s8">8</span></td>
+          <td class="num"><span class="trend-down">— silent</span></td>
+          <td class="low-reasons" title=""><span class="muted">—</span></td>
+          <td class="small muted">Apr 01 → Apr 13</td>
+          <td class="small muted">21d</td>
+        </tr>
+        
+        <tr class="row" data-queries="10" data-threads="8" data-mean="7.0" data-weighted="7.2" data-nps="30" data-users="2" data-weeks="6" data-last="7" data-inactive="17" data-name="4pets" data-churn="active" data-errors="0" data-silent="0" data-prom="3" data-det="0" data-trend="went silent" data-lowcount="1" onclick="window.location='shops/4pets.html'">
+          <td>
+            <strong>4Pets</strong>
+            
+            <span class="badge ok">active</span>
+            
+            <div class="micro muted" style="margin-top:2px">tomisala@gmail.com · 50%<span class="asterisk" title="Likely agency — primary user domain ≠ shop name">* agency</span></div>
+          </td>
+          <td class="num mono">10</td>
+          <td class="num mono">8</td>
+          <td class="num mono">1.25</td>
+          <td class="num mono">2</td>
+          <td class="num mono">6</td>
+          <td class="num"><span class="score-pill s7">7.0</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="nps-pill nps-good">+30</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="score-pill s7">7</span></td>
+          <td class="num"><span class="trend-down">— silent</span></td>
+          <td class="low-reasons" title="shallow: &quot;hola, me podrias decir quienes son los clientes fieles a la …&quot;"><span class="low-count">1</span> <span class="low-text">shallow ×1</span></td>
+          <td class="small muted">Mar 08 → Apr 17</td>
+          <td class="small muted">17d</td>
+        </tr>
+        
+        <tr class="row" data-queries="10" data-threads="5" data-mean="6.4" data-weighted="6.5" data-nps="-20" data-users="2" data-weeks="3" data-last="7" data-inactive="6" data-name="fruvi" data-churn="active" data-errors="0" data-silent="0" data-prom="0" data-det="2" data-trend="declining" data-lowcount="2" onclick="window.location='shops/fruvi.html'">
+          <td>
+            <strong>fruvi</strong>
+            
+            <span class="badge ok">active</span>
+            
+            <div class="micro muted" style="margin-top:2px">accounts@memberr.de · 70%<span class="asterisk" title="Likely agency — primary user domain ≠ shop name">* agency</span></div>
+          </td>
+          <td class="num mono">10</td>
+          <td class="num mono">5</td>
+          <td class="num mono">2.0</td>
+          <td class="num mono">2</td>
+          <td class="num mono">3</td>
+          <td class="num"><span class="score-pill s6">6.4</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="nps-pill nps-mid">-20</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="score-pill s7">7</span></td>
+          <td class="num"><span class="trend-down">↓ -0.75</span></td>
+          <td class="low-reasons" title="shallow: &quot;Wie viel Tage vergehen, bis ein Kunde wieder bestellt?…&quot;"><span class="low-count">2</span> <span class="low-text">shallow ×2</span></td>
+          <td class="small muted">Apr 19 → Apr 28</td>
+          <td class="small muted">6d</td>
+        </tr>
+        
+        <tr class="row" data-queries="9" data-threads="5" data-mean="7.2" data-weighted="7.44" data-nps="44" data-users="1" data-weeks="3" data-last="7" data-inactive="21" data-name="nutrimuscle" data-churn="active" data-errors="0" data-silent="0" data-prom="4" data-det="0" data-trend="went silent" data-lowcount="0" onclick="window.location='shops/nutrimuscle.html'">
+          <td>
+            <strong>Nutrimuscle</strong>
+            
+            <span class="badge ok">active</span>
+            
+            <div class="micro muted" style="margin-top:2px">clement.dubois@nlaboratoire.com · 100%<span class="asterisk" title="Likely agency — primary user domain ≠ shop name">* agency</span></div>
+          </td>
+          <td class="num mono">9</td>
+          <td class="num mono">5</td>
+          <td class="num mono">1.8</td>
+          <td class="num mono">1</td>
+          <td class="num mono">3</td>
+          <td class="num"><span class="score-pill s7">7.2</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="nps-pill nps-good">+44</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="score-pill s7">7</span></td>
+          <td class="num"><span class="trend-down">— silent</span></td>
+          <td class="low-reasons" title=""><span class="muted">—</span></td>
+          <td class="small muted">Mar 25 → Apr 13</td>
+          <td class="small muted">21d</td>
+        </tr>
+        
+        <tr class="row" data-queries="9" data-threads="5" data-mean="4.8" data-weighted="5.78" data-nps="0" data-users="1" data-weeks="2" data-last="3" data-inactive="12" data-name="unknown (61897998396)" data-churn="active" data-errors="4" data-silent="2" data-prom="3" data-det="3" data-trend="declining" data-lowcount="4" onclick="window.location='shops/unknown-61897998396.html'">
+          <td>
+            <strong>Unknown (61897998396)</strong><span class="asterisk" title="Shop name not in mapping file — derived from ID">*</span>
+            
+            <span class="badge ok">active</span>
+             <span class="badge err">errors</span>
+            <div class="micro muted" style="margin-top:2px">ryan@sequoyahcollective.com · 100%</div>
+          </td>
+          <td class="num mono">9</td>
+          <td class="num mono">5</td>
+          <td class="num mono">1.8</td>
+          <td class="num mono">1</td>
+          <td class="num mono">2</td>
+          <td class="num"><span class="score-pill s4">4.8</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="nps-pill nps-mid">+0</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="score-pill s3">3</span></td>
+          <td class="num"><span class="trend-down">↓ -4.0</span></td>
+          <td class="low-reasons" title="error: &quot;do you have all data now?…&quot; | scripted: &quot;I need you to build a complete HTML scorecard report. Read t…&quot;"><span class="low-count">4</span> <span class="low-text">error ×4 · scripted ×2</span></td>
+          <td class="small muted">Apr 18 → Apr 22</td>
+          <td class="small muted">12d</td>
+        </tr>
+        
+        <tr class="row" data-queries="8" data-threads="5" data-mean="7.4" data-weighted="7.75" data-nps="38" data-users="3" data-weeks="2" data-last="7" data-inactive="11" data-name="offduty india" data-churn="active" data-errors="0" data-silent="0" data-prom="3" data-det="0" data-trend="new activity" data-lowcount="0" onclick="window.location='shops/offduty-india.html'">
+          <td>
+            <strong>Offduty India</strong>
+            
+            <span class="badge ok">active</span>
+            
+            <div class="micro muted" style="margin-top:2px">mihir@offduty.in · 62%</div>
+          </td>
+          <td class="num mono">8</td>
+          <td class="num mono">5</td>
+          <td class="num mono">1.6</td>
+          <td class="num mono">3</td>
+          <td class="num mono">2</td>
+          <td class="num"><span class="score-pill s7">7.4</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="nps-pill nps-good">+38</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="score-pill s7">7</span></td>
+          <td class="num"><span class="trend-up">● new</span></td>
+          <td class="low-reasons" title=""><span class="muted">—</span></td>
+          <td class="small muted">Mar 18 → Apr 23</td>
+          <td class="small muted">11d</td>
+        </tr>
+        
+        <tr class="row" data-queries="8" data-threads="5" data-mean="7.2" data-weighted="7.38" data-nps="38" data-users="1" data-weeks="2" data-last="7" data-inactive="49" data-name="unknown (57583304891)" data-churn="dormant*" data-errors="0" data-silent="0" data-prom="3" data-det="0" data-trend="no recent data" data-lowcount="0" onclick="window.location='shops/unknown-57583304891.html'">
+          <td>
+            <strong>Unknown (57583304891)</strong><span class="asterisk" title="Shop name not in mapping file — derived from ID">*</span>
+            
+            <span class="badge dormant">dormant*</span>
+            
+            <div class="micro muted" style="margin-top:2px">pam@brand-hackers.co · 100%</div>
+          </td>
+          <td class="num mono">8</td>
+          <td class="num mono">5</td>
+          <td class="num mono">1.6</td>
+          <td class="num mono">1</td>
+          <td class="num mono">2</td>
+          <td class="num"><span class="score-pill s7">7.2</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="nps-pill nps-good">+38</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="score-pill s7">7</span></td>
+          <td class="num"><span class="muted">—</span></td>
+          <td class="low-reasons" title=""><span class="muted">—</span></td>
+          <td class="small muted">Mar 10 → Mar 16</td>
+          <td class="small muted">49d</td>
+        </tr>
+        
+        <tr class="row" data-queries="6" data-threads="3" data-mean="6.67" data-weighted="6.83" data-nps="0" data-users="1" data-weeks="1" data-last="7" data-inactive="88" data-name="zerakijewels" data-churn="dormant*" data-errors="0" data-silent="0" data-prom="0" data-det="0" data-trend="no recent data" data-lowcount="1" onclick="window.location='shops/zerakijewels.html'">
+          <td>
+            <strong>Zerakijewels</strong>
+            
+            <span class="badge dormant">dormant*</span>
+            
+            <div class="micro muted" style="margin-top:2px">zerakijewels@gmail.com · 100%<span class="asterisk" title="Likely agency — primary user domain ≠ shop name">* agency</span></div>
+          </td>
+          <td class="num mono">6</td>
+          <td class="num mono">3</td>
+          <td class="num mono">2.0</td>
+          <td class="num mono">1</td>
+          <td class="num mono">1</td>
+          <td class="num"><span class="score-pill s6">6.7</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="nps-pill nps-mid">+0</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="score-pill s7">7</span></td>
+          <td class="num"><span class="muted">—</span></td>
+          <td class="low-reasons" title="shallow: &quot;whats the total repeat revenue in december 2025 from repeat …&quot;"><span class="low-count">1</span> <span class="low-text">shallow ×1</span></td>
+          <td class="small muted">Feb 05 → Feb 05</td>
+          <td class="small muted">88d</td>
+        </tr>
+        
+        <tr class="row" data-queries="5" data-threads="3" data-mean="7.0" data-weighted="7.4" data-nps="60" data-users="2" data-weeks="2" data-last="6" data-inactive="62" data-name="linen trail" data-churn="dormant*" data-errors="0" data-silent="0" data-prom="3" data-det="0" data-trend="no recent data" data-lowcount="1" onclick="window.location='shops/linen-trail.html'">
+          <td>
+            <strong>Linen Trail</strong>
+            
+            <span class="badge dormant">dormant*</span>
+            
+            <div class="micro muted" style="margin-top:2px">athira@kollaraenterprises.com · 80%<span class="asterisk" title="Likely agency — primary user domain ≠ shop name">* agency</span></div>
+          </td>
+          <td class="num mono">5</td>
+          <td class="num mono">3</td>
+          <td class="num mono">1.67</td>
+          <td class="num mono">2</td>
+          <td class="num mono">2</td>
+          <td class="num"><span class="score-pill s7">7.0</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="nps-pill nps-good">+60</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="score-pill s6">6</span></td>
+          <td class="num"><span class="muted">—</span></td>
+          <td class="low-reasons" title="shallow: &quot;artichoke green art pants most sold shirt/tshirt combination…&quot;"><span class="low-count">1</span> <span class="low-text">shallow ×1</span></td>
+          <td class="small muted">Feb 10 → Mar 03</td>
+          <td class="small muted">62d</td>
+        </tr>
+        
+        <tr class="row" data-queries="5" data-threads="1" data-mean="8.0" data-weighted="8.0" data-nps="100" data-users="1" data-weeks="1" data-last="8" data-inactive="80" data-name="fr¿ens" data-churn="dormant*" data-errors="0" data-silent="0" data-prom="5" data-det="0" data-trend="no recent data" data-lowcount="0" onclick="window.location='shops/fr-ens.html'">
+          <td>
+            <strong>Fr¿ens</strong>
+            
+            <span class="badge dormant">dormant*</span>
+            
+            <div class="micro muted" style="margin-top:2px">cosorio@froens.cl · 100%<span class="asterisk" title="Likely agency — primary user domain ≠ shop name">* agency</span></div>
+          </td>
+          <td class="num mono">5</td>
+          <td class="num mono">1</td>
+          <td class="num mono">5.0</td>
+          <td class="num mono">1</td>
+          <td class="num mono">1</td>
+          <td class="num"><span class="score-pill s8">8.0</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="nps-pill nps-good">+100</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="score-pill s8">8</span></td>
+          <td class="num"><span class="muted">—</span></td>
+          <td class="low-reasons" title=""><span class="muted">—</span></td>
+          <td class="small muted">Feb 13 → Feb 13</td>
+          <td class="small muted">80d</td>
+        </tr>
+        
+        <tr class="row" data-queries="5" data-threads="2" data-mean="8.0" data-weighted="8.6" data-nps="80" data-users="1" data-weeks="1" data-last="9" data-inactive="19" data-name="ruhe " data-churn="active" data-errors="0" data-silent="0" data-prom="4" data-det="0" data-trend="went silent" data-lowcount="0" onclick="window.location='shops/ruhe.html'">
+          <td>
+            <strong>Ruhe </strong>
+            
+            <span class="badge ok">active</span>
+            
+            <div class="micro muted" style="margin-top:2px">tanya.b@ruheindia.com · 100%</div>
+          </td>
+          <td class="num mono">5</td>
+          <td class="num mono">2</td>
+          <td class="num mono">2.5</td>
+          <td class="num mono">1</td>
+          <td class="num mono">1</td>
+          <td class="num"><span class="score-pill s8">8.0</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="nps-pill nps-good">+80</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="score-pill s9">9</span></td>
+          <td class="num"><span class="trend-down">— silent</span></td>
+          <td class="low-reasons" title=""><span class="muted">—</span></td>
+          <td class="small muted">Apr 15 → Apr 15</td>
+          <td class="small muted">19d</td>
+        </tr>
+        
+        <tr class="row" data-queries="5" data-threads="3" data-mean="5.33" data-weighted="6.4" data-nps="20" data-users="1" data-weeks="2" data-last="4" data-inactive="7" data-name="unknown (77817774320)" data-churn="active" data-errors="0" data-silent="0" data-prom="3" data-det="2" data-trend="new activity" data-lowcount="2" onclick="window.location='shops/unknown-77817774320.html'">
+          <td>
+            <strong>Unknown (77817774320)</strong><span class="asterisk" title="Shop name not in mapping file — derived from ID">*</span>
+            
+            <span class="badge ok">active</span>
+            
+            <div class="micro muted" style="margin-top:2px">penguin@littleigloo.in · 100%</div>
+          </td>
+          <td class="num mono">5</td>
+          <td class="num mono">3</td>
+          <td class="num mono">1.67</td>
+          <td class="num mono">1</td>
+          <td class="num mono">2</td>
+          <td class="num"><span class="score-pill s5">5.3</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="nps-pill nps-good">+20</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="score-pill s4">4</span></td>
+          <td class="num"><span class="trend-up">● new</span></td>
+          <td class="low-reasons" title="delivery-fail: &quot;Provide a comprehensive analysis of the Shopify store (shop_…&quot; | ack-only: &quot;Show my sales for the past two months according to the poduc…&quot;"><span class="low-count">2</span> <span class="low-text">delivery-fail ×1 · ack-only ×1</span></td>
+          <td class="small muted">Apr 26 → Apr 27</td>
+          <td class="small muted">7d</td>
+        </tr>
+        
+        <tr class="row" data-queries="5" data-threads="3" data-mean="6.0" data-weighted="6.4" data-nps="-20" data-users="2" data-weeks="3" data-last="4" data-inactive="7" data-name="the maternity store by preethiwear" data-churn="active" data-errors="0" data-silent="0" data-prom="0" data-det="1" data-trend="new activity" data-lowcount="1" onclick="window.location='shops/the-maternity-store-by-preethiwear.html'">
+          <td>
+            <strong>The Maternity Store by Preethiwear</strong>
+            
+            <span class="badge ok">active</span>
+            
+            <div class="micro muted" style="margin-top:2px">kirubakaran.aruchamy@gmail.com · 60%<span class="asterisk" title="Likely agency — primary user domain ≠ shop name">* agency</span></div>
+          </td>
+          <td class="num mono">5</td>
+          <td class="num mono">3</td>
+          <td class="num mono">1.67</td>
+          <td class="num mono">2</td>
+          <td class="num mono">3</td>
+          <td class="num"><span class="score-pill s6">6.0</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="nps-pill nps-mid">-20</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="score-pill s4">4</span></td>
+          <td class="num"><span class="trend-up">● new</span></td>
+          <td class="low-reasons" title="ack-only: &quot;Our ATC percentage have dipped by 50% from August 2025 to Ma…&quot;"><span class="low-count">1</span> <span class="low-text">ack-only ×1</span></td>
+          <td class="small muted">Feb 10 → Apr 27</td>
+          <td class="small muted">7d</td>
+        </tr>
+        
+        <tr class="row" data-queries="5" data-threads="2" data-mean="7.5" data-weighted="7.6" data-nps="60" data-users="1" data-weeks="1" data-last="8" data-inactive="64" data-name="unknown (95992086813)" data-churn="dormant*" data-errors="0" data-silent="0" data-prom="3" data-det="0" data-trend="no recent data" data-lowcount="0" onclick="window.location='shops/unknown-95992086813.html'">
+          <td>
+            <strong>Unknown (95992086813)</strong><span class="asterisk" title="Shop name not in mapping file — derived from ID">*</span>
+            
+            <span class="badge dormant">dormant*</span>
+            
+            <div class="micro muted" style="margin-top:2px">tangguojie123@gmail.com · 100%</div>
+          </td>
+          <td class="num mono">5</td>
+          <td class="num mono">2</td>
+          <td class="num mono">2.5</td>
+          <td class="num mono">1</td>
+          <td class="num mono">1</td>
+          <td class="num"><span class="score-pill s7">7.5</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="nps-pill nps-good">+60</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="score-pill s8">8</span></td>
+          <td class="num"><span class="muted">—</span></td>
+          <td class="low-reasons" title=""><span class="muted">—</span></td>
+          <td class="small muted">Mar 01 → Mar 01</td>
+          <td class="small muted">64d</td>
+        </tr>
+        
+        <tr class="row" data-queries="4" data-threads="2" data-mean="7.0" data-weighted="7.0" data-nps="0" data-users="1" data-weeks="1" data-last="7" data-inactive="57" data-name="tierra cervecera" data-churn="dormant*" data-errors="0" data-silent="0" data-prom="0" data-det="0" data-trend="no recent data" data-lowcount="0" onclick="window.location='shops/tierra-cervecera.html'">
+          <td>
+            <strong>Tierra Cervecera</strong>
+            
+            <span class="badge dormant">dormant*</span>
+            
+            <div class="micro muted" style="margin-top:2px">alejandro.a.flores.a@gmail.com · 100%<span class="asterisk" title="Likely agency — primary user domain ≠ shop name">* agency</span></div>
+          </td>
+          <td class="num mono">4</td>
+          <td class="num mono">2</td>
+          <td class="num mono">2.0</td>
+          <td class="num mono">1</td>
+          <td class="num mono">1</td>
+          <td class="num"><span class="score-pill s7">7.0</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="nps-pill nps-mid">+0</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="score-pill s7">7</span></td>
+          <td class="num"><span class="muted">—</span></td>
+          <td class="low-reasons" title=""><span class="muted">—</span></td>
+          <td class="small muted">Mar 09 → Mar 09</td>
+          <td class="small muted">57d</td>
+        </tr>
+        
+        <tr class="row" data-queries="4" data-threads="1" data-mean="8.0" data-weighted="8.0" data-nps="100" data-users="1" data-weeks="1" data-last="8" data-inactive="69" data-name="unwaffle" data-churn="dormant*" data-errors="0" data-silent="0" data-prom="4" data-det="0" data-trend="no recent data" data-lowcount="0" onclick="window.location='shops/unwaffle.html'">
+          <td>
+            <strong>Unwaffle</strong>
+            
+            <span class="badge dormant">dormant*</span>
+            
+            <div class="micro muted" style="margin-top:2px">joe@eatunwaffle.com · 100%</div>
+          </td>
+          <td class="num mono">4</td>
+          <td class="num mono">1</td>
+          <td class="num mono">4.0</td>
+          <td class="num mono">1</td>
+          <td class="num mono">1</td>
+          <td class="num"><span class="score-pill s8">8.0</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="nps-pill nps-good">+100</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="score-pill s8">8</span></td>
+          <td class="num"><span class="muted">—</span></td>
+          <td class="low-reasons" title=""><span class="muted">—</span></td>
+          <td class="small muted">Feb 25 → Feb 25</td>
+          <td class="small muted">69d</td>
+        </tr>
+        
+        <tr class="row" data-queries="4" data-threads="1" data-mean="7.0" data-weighted="7.0" data-nps="0" data-users="1" data-weeks="1" data-last="7" data-inactive="36" data-name="personal touch skincare" data-churn="dormant*" data-errors="0" data-silent="0" data-prom="0" data-det="0" data-trend="no recent data" data-lowcount="0" onclick="window.location='shops/personal-touch-skincare.html'">
+          <td>
+            <strong>Personal Touch Skincare</strong>
+            
+            <span class="badge dormant">dormant*</span>
+            
+            <div class="micro muted" style="margin-top:2px">98arjan@gmail.com · 100%<span class="asterisk" title="Likely agency — primary user domain ≠ shop name">* agency</span></div>
+          </td>
+          <td class="num mono">4</td>
+          <td class="num mono">1</td>
+          <td class="num mono">4.0</td>
+          <td class="num mono">1</td>
+          <td class="num mono">1</td>
+          <td class="num"><span class="score-pill s7">7.0</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="nps-pill nps-mid">+0</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="score-pill s7">7</span></td>
+          <td class="num"><span class="muted">—</span></td>
+          <td class="low-reasons" title=""><span class="muted">—</span></td>
+          <td class="small muted">Mar 29 → Mar 29</td>
+          <td class="small muted">36d</td>
+        </tr>
+        
+        <tr class="row" data-queries="4" data-threads="1" data-mean="8.0" data-weighted="8.0" data-nps="100" data-users="1" data-weeks="1" data-last="8" data-inactive="3" data-name="unknown (dd_db97e935b6662d22)" data-churn="active" data-errors="0" data-silent="0" data-prom="4" data-det="0" data-trend="new activity" data-lowcount="0" onclick="window.location='shops/unknown-dd-db97e935b6662d22.html'">
+          <td>
+            <strong>Unknown (dd_db97e935b6662d22)</strong><span class="asterisk" title="Shop name not in mapping file — derived from ID">*</span>
+            
+            <span class="badge ok">active</span>
+            
+            <div class="micro muted" style="margin-top:2px">saksham@saadaa.in · 100%</div>
+          </td>
+          <td class="num mono">4</td>
+          <td class="num mono">1</td>
+          <td class="num mono">4.0</td>
+          <td class="num mono">1</td>
+          <td class="num mono">1</td>
+          <td class="num"><span class="score-pill s8">8.0</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="nps-pill nps-good">+100</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="score-pill s8">8</span></td>
+          <td class="num"><span class="trend-up">● new</span></td>
+          <td class="low-reasons" title=""><span class="muted">—</span></td>
+          <td class="small muted">May 01 → May 01</td>
+          <td class="small muted">3d</td>
+        </tr>
+        
+        <tr class="row" data-queries="3" data-threads="3" data-mean="5.0" data-weighted="5.0" data-nps="-67" data-users="1" data-weeks="2" data-last="4" data-inactive="3" data-name="rite." data-churn="active" data-errors="0" data-silent="0" data-prom="0" data-det="2" data-trend="new activity" data-lowcount="2" onclick="window.location='shops/rite.html'">
+          <td>
+            <strong>rite.</strong>
+            
+            <span class="badge ok">active</span>
+            
+            <div class="micro muted" style="margin-top:2px">raphael.londono@gmail.com · 100%<span class="asterisk" title="Likely agency — primary user domain ≠ shop name">* agency</span></div>
+          </td>
+          <td class="num mono">3</td>
+          <td class="num mono">3</td>
+          <td class="num mono">1.0</td>
+          <td class="num mono">1</td>
+          <td class="num mono">2</td>
+          <td class="num"><span class="score-pill s5">5.0</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="nps-pill nps-bad">-67</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="score-pill s4">4</span></td>
+          <td class="num"><span class="trend-up">● new</span></td>
+          <td class="low-reasons" title="ack-only: &quot;You are running a scheduled automation for rite..
+
+## Analys…&quot;"><span class="low-count">2</span> <span class="low-text">ack-only ×2</span></td>
+          <td class="small muted">Mar 02 → May 02</td>
+          <td class="small muted">3d</td>
+        </tr>
+        
+        <tr class="row" data-queries="3" data-threads="2" data-mean="7.0" data-weighted="7.0" data-nps="0" data-users="1" data-weeks="1" data-last="7" data-inactive="72" data-name="vakamariposa chile" data-churn="dormant*" data-errors="0" data-silent="0" data-prom="0" data-det="0" data-trend="no recent data" data-lowcount="0" onclick="window.location='shops/vakamariposa-chile.html'">
+          <td>
+            <strong>Vakamariposa Chile</strong>
+            
+            <span class="badge dormant">dormant*</span>
+            
+            <div class="micro muted" style="margin-top:2px">vakamariposa@gmail.com · 100%<span class="asterisk" title="Likely agency — primary user domain ≠ shop name">* agency</span></div>
+          </td>
+          <td class="num mono">3</td>
+          <td class="num mono">2</td>
+          <td class="num mono">1.5</td>
+          <td class="num mono">1</td>
+          <td class="num mono">1</td>
+          <td class="num"><span class="score-pill s7">7.0</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="nps-pill nps-mid">+0</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="score-pill s7">7</span></td>
+          <td class="num"><span class="muted">—</span></td>
+          <td class="low-reasons" title=""><span class="muted">—</span></td>
+          <td class="small muted">Feb 21 → Feb 21</td>
+          <td class="small muted">72d</td>
+        </tr>
+        
+        <tr class="row" data-queries="3" data-threads="3" data-mean="4.33" data-weighted="4.33" data-nps="-100" data-users="1" data-weeks="1" data-last="5" data-inactive="3" data-name="unknown (54993977391)" data-churn="active" data-errors="0" data-silent="0" data-prom="0" data-det="3" data-trend="new activity" data-lowcount="3" onclick="window.location='shops/unknown-54993977391.html'">
+          <td>
+            <strong>Unknown (54993977391)</strong><span class="asterisk" title="Shop name not in mapping file — derived from ID">*</span>
+            
+            <span class="badge ok">active</span>
+            
+            <div class="micro muted" style="margin-top:2px">customercare@estilocus.com · 100%</div>
+          </td>
+          <td class="num mono">3</td>
+          <td class="num mono">3</td>
+          <td class="num mono">1.0</td>
+          <td class="num mono">1</td>
+          <td class="num mono">1</td>
+          <td class="num"><span class="score-pill s4">4.3</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="nps-pill nps-bad">-100</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="score-pill s5">5</span></td>
+          <td class="num"><span class="trend-up">● new</span></td>
+          <td class="low-reasons" title="ack-only: &quot;Analyze comprehensively my meta ads…&quot; | shallow: &quot;You are running a scheduled automation for Estilocus.
+
+## An…&quot;"><span class="low-count">3</span> <span class="low-text">ack-only ×2 · shallow ×1</span></td>
+          <td class="small muted">Apr 28 → May 02</td>
+          <td class="small muted">3d</td>
+        </tr>
+        
+        <tr class="row" data-queries="3" data-threads="2" data-mean="6.5" data-weighted="6.33" data-nps="0" data-users="1" data-weeks="1" data-last="6" data-inactive="82" data-name="the bare bar " data-churn="dormant*" data-errors="0" data-silent="0" data-prom="0" data-det="0" data-trend="no recent data" data-lowcount="1" onclick="window.location='shops/the-bare-bar.html'">
+          <td>
+            <strong>THE BARE BAR </strong>
+            
+            <span class="badge dormant">dormant*</span>
+            
+            <div class="micro muted" style="margin-top:2px">marketing@thebarebar.in · 100%</div>
+          </td>
+          <td class="num mono">3</td>
+          <td class="num mono">2</td>
+          <td class="num mono">1.5</td>
+          <td class="num mono">1</td>
+          <td class="num mono">1</td>
+          <td class="num"><span class="score-pill s6">6.5</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="nps-pill nps-mid">+0</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="score-pill s6">6</span></td>
+          <td class="num"><span class="muted">—</span></td>
+          <td class="low-reasons" title="delivery-fail: &quot;stock projection accoding to last 30 days…&quot;"><span class="low-count">1</span> <span class="low-text">delivery-fail ×1</span></td>
+          <td class="small muted">Feb 11 → Feb 11</td>
+          <td class="small muted">82d</td>
+        </tr>
+        
+        <tr class="row" data-queries="3" data-threads="1" data-mean="8.0" data-weighted="8.0" data-nps="100" data-users="1" data-weeks="1" data-last="8" data-inactive="44" data-name="agelab.no" data-churn="dormant*" data-errors="0" data-silent="0" data-prom="3" data-det="0" data-trend="no recent data" data-lowcount="0" onclick="window.location='shops/agelab-no.html'">
+          <td>
+            <strong>AgeLab.no</strong>
+            
+            <span class="badge dormant">dormant*</span>
+            
+            <div class="micro muted" style="margin-top:2px">emil@profida.dk · 100%<span class="asterisk" title="Likely agency — primary user domain ≠ shop name">* agency</span></div>
+          </td>
+          <td class="num mono">3</td>
+          <td class="num mono">1</td>
+          <td class="num mono">3.0</td>
+          <td class="num mono">1</td>
+          <td class="num mono">1</td>
+          <td class="num"><span class="score-pill s8">8.0</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="nps-pill nps-good">+100</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="score-pill s8">8</span></td>
+          <td class="num"><span class="muted">—</span></td>
+          <td class="low-reasons" title=""><span class="muted">—</span></td>
+          <td class="small muted">Mar 21 → Mar 21</td>
+          <td class="small muted">44d</td>
+        </tr>
+        
+        <tr class="row" data-queries="3" data-threads="3" data-mean="5.0" data-weighted="5.0" data-nps="-67" data-users="1" data-weeks="3" data-last="4" data-inactive="6" data-name="unknown (82002542916)" data-churn="active" data-errors="0" data-silent="0" data-prom="0" data-det="2" data-trend="declining" data-lowcount="2" onclick="window.location='shops/unknown-82002542916.html'">
+          <td>
+            <strong>Unknown (82002542916)</strong><span class="asterisk" title="Shop name not in mapping file — derived from ID">*</span>
+            
+            <span class="badge ok">active</span>
+            
+            <div class="micro muted" style="margin-top:2px">lauren@brand-hackers.co · 100%</div>
+          </td>
+          <td class="num mono">3</td>
+          <td class="num mono">3</td>
+          <td class="num mono">1.0</td>
+          <td class="num mono">1</td>
+          <td class="num mono">3</td>
+          <td class="num"><span class="score-pill s5">5.0</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="nps-pill nps-bad">-67</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="score-pill s4">4</span></td>
+          <td class="num"><span class="trend-down">↓ -3.0</span></td>
+          <td class="low-reasons" title="delivery-fail: &quot;Show me LTV by acquisition cohort…&quot; | ack-only: &quot;How does LTV and repeat rate compare between customers acqui…&quot;"><span class="low-count">2</span> <span class="low-text">delivery-fail ×1 · ack-only ×1</span></td>
+          <td class="small muted">Apr 15 → Apr 28</td>
+          <td class="small muted">6d</td>
+        </tr>
+        
+        <tr class="row" data-queries="2" data-threads="2" data-mean="4.5" data-weighted="4.5" data-nps="-100" data-users="1" data-weeks="2" data-last="5" data-inactive="7" data-name="freemet " data-churn="active" data-errors="1" data-silent="0" data-prom="0" data-det="2" data-trend="new activity" data-lowcount="2" >
+          <td>
+            <strong>FreeMet </strong>
+             <span class="badge">minimal data</span>
+            <span class="badge ok">active</span>
+             <span class="badge err">errors</span>
+            <div class="micro muted" style="margin-top:2px">andrea@freemet.cl · 100%</div>
+          </td>
+          <td class="num mono">2</td>
+          <td class="num mono">2</td>
+          <td class="num mono">1.0</td>
+          <td class="num mono">1</td>
+          <td class="num mono">2</td>
+          <td class="num"><span class="score-pill s4">4.5</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="nps-pill nps-bad">-100</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="score-pill s5">5</span></td>
+          <td class="num"><span class="trend-up">● new</span></td>
+          <td class="low-reasons" title="error: &quot;Execute the following Python code. The MOST IMPORTANT thing …&quot; | shallow: &quot;¿Qué productos son nuestros héroes? ¿Cuáles desperdician la …&quot;"><span class="low-count">2</span> <span class="low-text">error ×1 · shallow ×1</span></td>
+          <td class="small muted">Apr 21 → Apr 27</td>
+          <td class="small muted">7d</td>
+        </tr>
+        
+        <tr class="row" data-queries="2" data-threads="2" data-mean="5.0" data-weighted="5.0" data-nps="-50" data-users="1" data-weeks="1" data-last="3" data-inactive="20" data-name="unknown (60778217662)" data-churn="active" data-errors="1" data-silent="0" data-prom="0" data-det="1" data-trend="went silent" data-lowcount="1" >
+          <td>
+            <strong>Unknown (60778217662)</strong><span class="asterisk" title="Shop name not in mapping file — derived from ID">*</span>
+             <span class="badge">minimal data</span>
+            <span class="badge ok">active</span>
+             <span class="badge err">errors</span>
+            <div class="micro muted" style="margin-top:2px">harish.nimje@littlerituals.in · 100%</div>
+          </td>
+          <td class="num mono">2</td>
+          <td class="num mono">2</td>
+          <td class="num mono">1.0</td>
+          <td class="num mono">1</td>
+          <td class="num mono">1</td>
+          <td class="num"><span class="score-pill s5">5.0</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="nps-pill nps-bad">-50</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="score-pill s3">3</span></td>
+          <td class="num"><span class="trend-down">— silent</span></td>
+          <td class="low-reasons" title="scripted: &quot;Analyze ad creative performance across Meta Ads and Google A…&quot; | error: &quot;Analyze ad creative performance across Meta Ads and Google A…&quot;"><span class="low-count">1</span> <span class="low-text">scripted ×1 · error ×1</span></td>
+          <td class="small muted">Apr 15 → Apr 15</td>
+          <td class="small muted">20d</td>
+        </tr>
+        
+        <tr class="row" data-queries="2" data-threads="2" data-mean="5.5" data-weighted="5.5" data-nps="-50" data-users="2" data-weeks="1" data-last="4" data-inactive="48" data-name="yard mastery" data-churn="dormant*" data-errors="1" data-silent="0" data-prom="0" data-det="1" data-trend="no recent data" data-lowcount="1" >
+          <td>
+            <strong>Yard Mastery</strong>
+             <span class="badge">minimal data</span>
+            <span class="badge dormant">dormant*</span>
+             <span class="badge err">errors</span>
+            <div class="micro muted" style="margin-top:2px">josh@yardmastery.com · 50%</div>
+          </td>
+          <td class="num mono">2</td>
+          <td class="num mono">2</td>
+          <td class="num mono">1.0</td>
+          <td class="num mono">2</td>
+          <td class="num mono">1</td>
+          <td class="num"><span class="score-pill s5">5.5</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="nps-pill nps-bad">-50</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="score-pill s4">4</span></td>
+          <td class="num"><span class="muted">—</span></td>
+          <td class="low-reasons" title="error: &quot;Query product-level LTV report for shop_id = 6088097856.
+
+Us…&quot;"><span class="low-count">1</span> <span class="low-text">error ×1</span></td>
+          <td class="small muted">Mar 17 → Mar 17</td>
+          <td class="small muted">48d</td>
+        </tr>
+        
+        <tr class="row" data-queries="2" data-threads="2" data-mean="7.0" data-weighted="7.0" data-nps="0" data-users="1" data-weeks="1" data-last="7" data-inactive="74" data-name="obagi medical singapore official store" data-churn="dormant*" data-errors="0" data-silent="0" data-prom="0" data-det="0" data-trend="no recent data" data-lowcount="0" >
+          <td>
+            <strong>Obagi Medical Singapore Official Store</strong>
+             <span class="badge">minimal data</span>
+            <span class="badge dormant">dormant*</span>
+            
+            <div class="micro muted" style="margin-top:2px">harsh@cybez.com · 100%<span class="asterisk" title="Likely agency — primary user domain ≠ shop name">* agency</span></div>
+          </td>
+          <td class="num mono">2</td>
+          <td class="num mono">2</td>
+          <td class="num mono">1.0</td>
+          <td class="num mono">1</td>
+          <td class="num mono">1</td>
+          <td class="num"><span class="score-pill s7">7.0</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="nps-pill nps-mid">+0</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="score-pill s7">7</span></td>
+          <td class="num"><span class="muted">—</span></td>
+          <td class="low-reasons" title=""><span class="muted">—</span></td>
+          <td class="small muted">Feb 17 → Feb 20</td>
+          <td class="small muted">74d</td>
+        </tr>
+        
+        <tr class="row" data-queries="2" data-threads="2" data-mean="7.0" data-weighted="7.0" data-nps="0" data-users="2" data-weeks="2" data-last="7" data-inactive="13" data-name="farmers pick" data-churn="active" data-errors="0" data-silent="0" data-prom="0" data-det="0" data-trend="stable" data-lowcount="0" >
+          <td>
+            <strong>Farmers Pick</strong>
+             <span class="badge">minimal data</span>
+            <span class="badge ok">active</span>
+            
+            <div class="micro muted" style="margin-top:2px">josh.ball@farmerspick.com.au · 50%</div>
+          </td>
+          <td class="num mono">2</td>
+          <td class="num mono">2</td>
+          <td class="num mono">1.0</td>
+          <td class="num mono">2</td>
+          <td class="num mono">2</td>
+          <td class="num"><span class="score-pill s7">7.0</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="nps-pill nps-mid">+0</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="score-pill s7">7</span></td>
+          <td class="num"><span class="trend-flat">→ +0.0</span></td>
+          <td class="low-reasons" title=""><span class="muted">—</span></td>
+          <td class="small muted">Apr 14 → Apr 21</td>
+          <td class="small muted">13d</td>
+        </tr>
+        
+        <tr class="row" data-queries="2" data-threads="2" data-mean="7.0" data-weighted="7.0" data-nps="0" data-users="1" data-weeks="1" data-last="7" data-inactive="38" data-name="unknown (76346327254)" data-churn="dormant*" data-errors="0" data-silent="0" data-prom="0" data-det="0" data-trend="no recent data" data-lowcount="0" >
+          <td>
+            <strong>Unknown (76346327254)</strong><span class="asterisk" title="Shop name not in mapping file — derived from ID">*</span>
+             <span class="badge">minimal data</span>
+            <span class="badge dormant">dormant*</span>
+            
+            <div class="micro muted" style="margin-top:2px">milo@creatime.com · 100%</div>
+          </td>
+          <td class="num mono">2</td>
+          <td class="num mono">2</td>
+          <td class="num mono">1.0</td>
+          <td class="num mono">1</td>
+          <td class="num mono">1</td>
+          <td class="num"><span class="score-pill s7">7.0</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="nps-pill nps-mid">+0</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="score-pill s7">7</span></td>
+          <td class="num"><span class="muted">—</span></td>
+          <td class="low-reasons" title=""><span class="muted">—</span></td>
+          <td class="small muted">Mar 27 → Mar 27</td>
+          <td class="small muted">38d</td>
+        </tr>
+        
+        <tr class="row" data-queries="1" data-threads="1" data-mean="7.0" data-weighted="7.0" data-nps="0" data-users="1" data-weeks="1" data-last="7" data-inactive="72" data-name="avenys malaysia" data-churn="dormant*" data-errors="0" data-silent="0" data-prom="0" data-det="0" data-trend="no recent data" data-lowcount="0" >
+          <td>
+            <strong>AVENYS MALAYSIA</strong>
+             <span class="badge">minimal data</span>
+            <span class="badge dormant">dormant*</span>
+            
+            <div class="micro muted" style="margin-top:2px">azri@avenys.com · 100%</div>
+          </td>
+          <td class="num mono">1</td>
+          <td class="num mono">1</td>
+          <td class="num mono">1.0</td>
+          <td class="num mono">1</td>
+          <td class="num mono">1</td>
+          <td class="num"><span class="score-pill s7">7.0</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="nps-pill nps-mid">+0</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="score-pill s7">7</span></td>
+          <td class="num"><span class="muted">—</span></td>
+          <td class="low-reasons" title=""><span class="muted">—</span></td>
+          <td class="small muted">Feb 22 → Feb 22</td>
+          <td class="small muted">72d</td>
+        </tr>
+        
+        <tr class="row" data-queries="1" data-threads="1" data-mean="7.0" data-weighted="7.0" data-nps="0" data-users="1" data-weeks="1" data-last="7" data-inactive="45" data-name="here we flo" data-churn="dormant*" data-errors="0" data-silent="0" data-prom="0" data-det="0" data-trend="no recent data" data-lowcount="0" >
+          <td>
+            <strong>Here We Flo</strong>
+             <span class="badge">minimal data</span>
+            <span class="badge dormant">dormant*</span>
+            
+            <div class="micro muted" style="margin-top:2px">katy@hereweflo.co · 100%</div>
+          </td>
+          <td class="num mono">1</td>
+          <td class="num mono">1</td>
+          <td class="num mono">1.0</td>
+          <td class="num mono">1</td>
+          <td class="num mono">1</td>
+          <td class="num"><span class="score-pill s7">7.0</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="nps-pill nps-mid">+0</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="score-pill s7">7</span></td>
+          <td class="num"><span class="muted">—</span></td>
+          <td class="low-reasons" title=""><span class="muted">—</span></td>
+          <td class="small muted">Mar 20 → Mar 20</td>
+          <td class="small muted">45d</td>
+        </tr>
+        
+        <tr class="row" data-queries="1" data-threads="1" data-mean="6.0" data-weighted="6.0" data-nps="0" data-users="1" data-weeks="1" data-last="6" data-inactive="49" data-name="designer wellness" data-churn="dormant*" data-errors="0" data-silent="0" data-prom="0" data-det="0" data-trend="no recent data" data-lowcount="1" >
+          <td>
+            <strong>Designer Wellness</strong>
+             <span class="badge">minimal data</span>
+            <span class="badge dormant">dormant*</span>
+            
+            <div class="micro muted" style="margin-top:2px">mgrimm@designerwellness.com · 100%</div>
+          </td>
+          <td class="num mono">1</td>
+          <td class="num mono">1</td>
+          <td class="num mono">1.0</td>
+          <td class="num mono">1</td>
+          <td class="num mono">1</td>
+          <td class="num"><span class="score-pill s6">6.0</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="nps-pill nps-mid">+0</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="score-pill s6">6</span></td>
+          <td class="num"><span class="muted">—</span></td>
+          <td class="low-reasons" title="delivery-fail: &quot;Full picture of last 7 days marketing performance…&quot;"><span class="low-count">1</span> <span class="low-text">delivery-fail ×1</span></td>
+          <td class="small muted">Mar 16 → Mar 16</td>
+          <td class="small muted">49d</td>
+        </tr>
+        
+        <tr class="row" data-queries="1" data-threads="1" data-mean="7.0" data-weighted="7.0" data-nps="0" data-users="1" data-weeks="1" data-last="7" data-inactive="12" data-name="unknown (3271524464)" data-churn="active" data-errors="0" data-silent="0" data-prom="0" data-det="0" data-trend="new activity" data-lowcount="0" >
+          <td>
+            <strong>Unknown (3271524464)</strong><span class="asterisk" title="Shop name not in mapping file — derived from ID">*</span>
+             <span class="badge">minimal data</span>
+            <span class="badge ok">active</span>
+            
+            <div class="micro muted" style="margin-top:2px">rahul@oxbowcreatives.com · 100%</div>
+          </td>
+          <td class="num mono">1</td>
+          <td class="num mono">1</td>
+          <td class="num mono">1.0</td>
+          <td class="num mono">1</td>
+          <td class="num mono">1</td>
+          <td class="num"><span class="score-pill s7">7.0</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="nps-pill nps-mid">+0</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="score-pill s7">7</span></td>
+          <td class="num"><span class="trend-up">● new</span></td>
+          <td class="low-reasons" title=""><span class="muted">—</span></td>
+          <td class="small muted">Apr 22 → Apr 22</td>
+          <td class="small muted">12d</td>
+        </tr>
+        
+        <tr class="row" data-queries="1" data-threads="1" data-mean="7.0" data-weighted="7.0" data-nps="0" data-users="1" data-weeks="1" data-last="7" data-inactive="61" data-name="nolae" data-churn="dormant*" data-errors="0" data-silent="0" data-prom="0" data-det="0" data-trend="no recent data" data-lowcount="0" >
+          <td>
+            <strong>Nolae</strong>
+             <span class="badge">minimal data</span>
+            <span class="badge dormant">dormant*</span>
+            
+            <div class="micro muted" style="margin-top:2px">info@kpop-town.de · 100%<span class="asterisk" title="Likely agency — primary user domain ≠ shop name">* agency</span></div>
+          </td>
+          <td class="num mono">1</td>
+          <td class="num mono">1</td>
+          <td class="num mono">1.0</td>
+          <td class="num mono">1</td>
+          <td class="num mono">1</td>
+          <td class="num"><span class="score-pill s7">7.0</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="nps-pill nps-mid">+0</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="score-pill s7">7</span></td>
+          <td class="num"><span class="muted">—</span></td>
+          <td class="low-reasons" title=""><span class="muted">—</span></td>
+          <td class="small muted">Mar 04 → Mar 04</td>
+          <td class="small muted">61d</td>
+        </tr>
+        
+        <tr class="row" data-queries="1" data-threads="1" data-mean="7.0" data-weighted="7.0" data-nps="0" data-users="1" data-weeks="1" data-last="7" data-inactive="56" data-name="truly beauty" data-churn="dormant*" data-errors="0" data-silent="0" data-prom="0" data-det="0" data-trend="no recent data" data-lowcount="0" >
+          <td>
+            <strong>Truly Beauty</strong>
+             <span class="badge">minimal data</span>
+            <span class="badge dormant">dormant*</span>
+            
+            <div class="micro muted" style="margin-top:2px">freddy@trulybeauty.com · 100%</div>
+          </td>
+          <td class="num mono">1</td>
+          <td class="num mono">1</td>
+          <td class="num mono">1.0</td>
+          <td class="num mono">1</td>
+          <td class="num mono">1</td>
+          <td class="num"><span class="score-pill s7">7.0</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="nps-pill nps-mid">+0</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="score-pill s7">7</span></td>
+          <td class="num"><span class="muted">—</span></td>
+          <td class="low-reasons" title=""><span class="muted">—</span></td>
+          <td class="small muted">Mar 10 → Mar 10</td>
+          <td class="small muted">56d</td>
+        </tr>
+        
+        <tr class="row" data-queries="1" data-threads="1" data-mean="4.0" data-weighted="4.0" data-nps="-100" data-users="1" data-weeks="1" data-last="4" data-inactive="3" data-name="unknown (5837684849)" data-churn="active" data-errors="0" data-silent="0" data-prom="0" data-det="1" data-trend="new activity" data-lowcount="1" >
+          <td>
+            <strong>Unknown (5837684849)</strong><span class="asterisk" title="Shop name not in mapping file — derived from ID">*</span>
+             <span class="badge">minimal data</span>
+            <span class="badge ok">active</span>
+            
+            <div class="micro muted" style="margin-top:2px">nick@northernedgedigital.ca · 100%</div>
+          </td>
+          <td class="num mono">1</td>
+          <td class="num mono">1</td>
+          <td class="num mono">1.0</td>
+          <td class="num mono">1</td>
+          <td class="num mono">1</td>
+          <td class="num"><span class="score-pill s4">4.0</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="nps-pill nps-bad">-100</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="score-pill s4">4</span></td>
+          <td class="num"><span class="trend-up">● new</span></td>
+          <td class="low-reasons" title="ack-only: &quot;What is my repurchase rate over 3, 6, and 12 months - and ho…&quot;"><span class="low-count">1</span> <span class="low-text">ack-only ×1</span></td>
+          <td class="small muted">May 01 → May 01</td>
+          <td class="small muted">3d</td>
+        </tr>
+        
+        <tr class="row" data-queries="1" data-threads="1" data-mean="7.0" data-weighted="7.0" data-nps="0" data-users="1" data-weeks="1" data-last="7" data-inactive="53" data-name="nutraj" data-churn="dormant*" data-errors="0" data-silent="0" data-prom="0" data-det="0" data-trend="no recent data" data-lowcount="0" >
+          <td>
+            <strong>Nutraj</strong>
+             <span class="badge">minimal data</span>
+            <span class="badge dormant">dormant*</span>
+            
+            <div class="micro muted" style="margin-top:2px">ecom.store@nutraj.com · 100%</div>
+          </td>
+          <td class="num mono">1</td>
+          <td class="num mono">1</td>
+          <td class="num mono">1.0</td>
+          <td class="num mono">1</td>
+          <td class="num mono">1</td>
+          <td class="num"><span class="score-pill s7">7.0</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="nps-pill nps-mid">+0</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="score-pill s7">7</span></td>
+          <td class="num"><span class="muted">—</span></td>
+          <td class="low-reasons" title=""><span class="muted">—</span></td>
+          <td class="small muted">Mar 12 → Mar 12</td>
+          <td class="small muted">53d</td>
+        </tr>
+        
+        <tr class="row" data-queries="1" data-threads="1" data-mean="7.0" data-weighted="7.0" data-nps="0" data-users="1" data-weeks="1" data-last="7" data-inactive="42" data-name="unknown (60093431908)" data-churn="dormant*" data-errors="0" data-silent="0" data-prom="0" data-det="0" data-trend="no recent data" data-lowcount="0" >
+          <td>
+            <strong>Unknown (60093431908)</strong><span class="asterisk" title="Shop name not in mapping file — derived from ID">*</span>
+             <span class="badge">minimal data</span>
+            <span class="badge dormant">dormant*</span>
+            
+            <div class="micro muted" style="margin-top:2px">saurav.suman.319@gmail.com · 100%</div>
+          </td>
+          <td class="num mono">1</td>
+          <td class="num mono">1</td>
+          <td class="num mono">1.0</td>
+          <td class="num mono">1</td>
+          <td class="num mono">1</td>
+          <td class="num"><span class="score-pill s7">7.0</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="nps-pill nps-mid">+0</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="score-pill s7">7</span></td>
+          <td class="num"><span class="muted">—</span></td>
+          <td class="low-reasons" title=""><span class="muted">—</span></td>
+          <td class="small muted">Mar 23 → Mar 23</td>
+          <td class="small muted">42d</td>
+        </tr>
+        
+        <tr class="row" data-queries="1" data-threads="1" data-mean="7.0" data-weighted="7.0" data-nps="0" data-users="1" data-weeks="1" data-last="7" data-inactive="46" data-name="tellurideglow" data-churn="dormant*" data-errors="0" data-silent="0" data-prom="0" data-det="0" data-trend="no recent data" data-lowcount="0" >
+          <td>
+            <strong>TellurideGlow</strong>
+             <span class="badge">minimal data</span>
+            <span class="badge dormant">dormant*</span>
+            
+            <div class="micro muted" style="margin-top:2px">wade@holloprax.com · 100%<span class="asterisk" title="Likely agency — primary user domain ≠ shop name">* agency</span></div>
+          </td>
+          <td class="num mono">1</td>
+          <td class="num mono">1</td>
+          <td class="num mono">1.0</td>
+          <td class="num mono">1</td>
+          <td class="num mono">1</td>
+          <td class="num"><span class="score-pill s7">7.0</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="nps-pill nps-mid">+0</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="score-pill s7">7</span></td>
+          <td class="num"><span class="muted">—</span></td>
+          <td class="low-reasons" title=""><span class="muted">—</span></td>
+          <td class="small muted">Mar 19 → Mar 19</td>
+          <td class="small muted">46d</td>
+        </tr>
+        
+        <tr class="row" data-queries="1" data-threads="1" data-mean="4.0" data-weighted="4.0" data-nps="-100" data-users="1" data-weeks="1" data-last="4" data-inactive="28" data-name="unknown (65886519529)" data-churn="dormant*" data-errors="1" data-silent="1" data-prom="0" data-det="1" data-trend="no recent data" data-lowcount="1" >
+          <td>
+            <strong>Unknown (65886519529)</strong><span class="asterisk" title="Shop name not in mapping file — derived from ID">*</span>
+             <span class="badge">minimal data</span>
+            <span class="badge dormant">dormant*</span>
+             <span class="badge err">errors</span>
+            <div class="micro muted" style="margin-top:2px">nguyenvanhuanhhc12c4@gmail.com · 100%</div>
+          </td>
+          <td class="num mono">1</td>
+          <td class="num mono">1</td>
+          <td class="num mono">1.0</td>
+          <td class="num mono">1</td>
+          <td class="num mono">1</td>
+          <td class="num"><span class="score-pill s4">4.0</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="nps-pill nps-bad">-100</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="score-pill s4">4</span></td>
+          <td class="num"><span class="muted">—</span></td>
+          <td class="low-reasons" title="error: &quot;Share product intelligence on last 4 weeks of sales.…&quot;"><span class="low-count">1</span> <span class="low-text">error ×1</span></td>
+          <td class="small muted">Apr 06 → Apr 06</td>
+          <td class="small muted">28d</td>
+        </tr>
+        
+        <tr class="row" data-queries="1" data-threads="1" data-mean="7.0" data-weighted="7.0" data-nps="0" data-users="1" data-weeks="1" data-last="7" data-inactive="30" data-name="vital fungi" data-churn="dormant*" data-errors="0" data-silent="0" data-prom="0" data-det="0" data-trend="no recent data" data-lowcount="0" >
+          <td>
+            <strong>Vital Fungi</strong>
+             <span class="badge">minimal data</span>
+            <span class="badge dormant">dormant*</span>
+            
+            <div class="micro muted" style="margin-top:2px">vitalfungichile@gmail.com · 100%<span class="asterisk" title="Likely agency — primary user domain ≠ shop name">* agency</span></div>
+          </td>
+          <td class="num mono">1</td>
+          <td class="num mono">1</td>
+          <td class="num mono">1.0</td>
+          <td class="num mono">1</td>
+          <td class="num mono">1</td>
+          <td class="num"><span class="score-pill s7">7.0</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="nps-pill nps-mid">+0</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="score-pill s7">7</span></td>
+          <td class="num"><span class="muted">—</span></td>
+          <td class="low-reasons" title=""><span class="muted">—</span></td>
+          <td class="small muted">Apr 05 → Apr 05</td>
+          <td class="small muted">30d</td>
+        </tr>
+        
+        <tr class="row" data-queries="1" data-threads="1" data-mean="6.0" data-weighted="6.0" data-nps="0" data-users="1" data-weeks="1" data-last="6" data-inactive="50" data-name="gb performance" data-churn="dormant*" data-errors="0" data-silent="0" data-prom="0" data-det="0" data-trend="no recent data" data-lowcount="1" >
+          <td>
+            <strong>GB Performance</strong>
+             <span class="badge">minimal data</span>
+            <span class="badge dormant">dormant*</span>
+            
+            <div class="micro muted" style="margin-top:2px">gregbiker.contacto@gmail.com · 100%<span class="asterisk" title="Likely agency — primary user domain ≠ shop name">* agency</span></div>
+          </td>
+          <td class="num mono">1</td>
+          <td class="num mono">1</td>
+          <td class="num mono">1.0</td>
+          <td class="num mono">1</td>
+          <td class="num mono">1</td>
+          <td class="num"><span class="score-pill s6">6.0</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="nps-pill nps-mid">+0</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="score-pill s6">6</span></td>
+          <td class="num"><span class="muted">—</span></td>
+          <td class="low-reasons" title="delivery-fail: &quot;Full picture of last 7 days marketing performance…&quot;"><span class="low-count">1</span> <span class="low-text">delivery-fail ×1</span></td>
+          <td class="small muted">Mar 16 → Mar 16</td>
+          <td class="small muted">50d</td>
+        </tr>
+        
+        <tr class="row" data-queries="1" data-threads="1" data-mean="6.0" data-weighted="6.0" data-nps="0" data-users="1" data-weeks="1" data-last="6" data-inactive="26" data-name="unknown (71910785280)" data-churn="dormant*" data-errors="0" data-silent="0" data-prom="0" data-det="0" data-trend="went silent" data-lowcount="1" >
+          <td>
+            <strong>Unknown (71910785280)</strong><span class="asterisk" title="Shop name not in mapping file — derived from ID">*</span>
+             <span class="badge">minimal data</span>
+            <span class="badge dormant">dormant*</span>
+            
+            <div class="micro muted" style="margin-top:2px">pulkit@6months.in · 100%</div>
+          </td>
+          <td class="num mono">1</td>
+          <td class="num mono">1</td>
+          <td class="num mono">1.0</td>
+          <td class="num mono">1</td>
+          <td class="num mono">1</td>
+          <td class="num"><span class="score-pill s6">6.0</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="nps-pill nps-mid">+0</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="score-pill s6">6</span></td>
+          <td class="num"><span class="trend-down">— silent</span></td>
+          <td class="low-reasons" title="delivery-fail: &quot;Full picture of last 7 days marketing performance…&quot;"><span class="low-count">1</span> <span class="low-text">delivery-fail ×1</span></td>
+          <td class="small muted">Apr 08 → Apr 08</td>
+          <td class="small muted">26d</td>
+        </tr>
+        
+        <tr class="row" data-queries="1" data-threads="1" data-mean="7.0" data-weighted="7.0" data-nps="0" data-users="1" data-weeks="1" data-last="7" data-inactive="32" data-name="aguaraices" data-churn="dormant*" data-errors="0" data-silent="0" data-prom="0" data-det="0" data-trend="no recent data" data-lowcount="0" >
+          <td>
+            <strong>aguaraices</strong>
+             <span class="badge">minimal data</span>
+            <span class="badge dormant">dormant*</span>
+            
+            <div class="micro muted" style="margin-top:2px">globaldym.marketing@gmail.com · 100%<span class="asterisk" title="Likely agency — primary user domain ≠ shop name">* agency</span></div>
+          </td>
+          <td class="num mono">1</td>
+          <td class="num mono">1</td>
+          <td class="num mono">1.0</td>
+          <td class="num mono">1</td>
+          <td class="num mono">1</td>
+          <td class="num"><span class="score-pill s7">7.0</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="nps-pill nps-mid">+0</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="score-pill s7">7</span></td>
+          <td class="num"><span class="muted">—</span></td>
+          <td class="low-reasons" title=""><span class="muted">—</span></td>
+          <td class="small muted">Apr 02 → Apr 02</td>
+          <td class="small muted">32d</td>
+        </tr>
+        
+        <tr class="row" data-queries="1" data-threads="1" data-mean="5.0" data-weighted="5.0" data-nps="-100" data-users="1" data-weeks="1" data-last="5" data-inactive="19" data-name="get_my_weight" data-churn="active" data-errors="0" data-silent="0" data-prom="0" data-det="1" data-trend="went silent" data-lowcount="1" >
+          <td>
+            <strong>GET_MY_WEIGHT</strong>
+             <span class="badge">minimal data</span>
+            <span class="badge ok">active</span>
+            
+            <div class="micro muted" style="margin-top:2px">work.nikhilb@gmail.com · 100%<span class="asterisk" title="Likely agency — primary user domain ≠ shop name">* agency</span></div>
+          </td>
+          <td class="num mono">1</td>
+          <td class="num mono">1</td>
+          <td class="num mono">1.0</td>
+          <td class="num mono">1</td>
+          <td class="num mono">1</td>
+          <td class="num"><span class="score-pill s5">5.0</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="nps-pill nps-bad">-100</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="score-pill s5">5</span></td>
+          <td class="num"><span class="trend-down">— silent</span></td>
+          <td class="low-reasons" title="shallow: &quot;hey]…&quot;"><span class="low-count">1</span> <span class="low-text">shallow ×1</span></td>
+          <td class="small muted">Apr 15 → Apr 15</td>
+          <td class="small muted">19d</td>
+        </tr>
+        
+        <tr class="row" data-queries="1" data-threads="1" data-mean="7.0" data-weighted="7.0" data-nps="0" data-users="1" data-weeks="1" data-last="7" data-inactive="21" data-name="perfume parlour uk" data-churn="active" data-errors="0" data-silent="0" data-prom="0" data-det="0" data-trend="went silent" data-lowcount="0" >
+          <td>
+            <strong>Perfume Parlour UK</strong>
+             <span class="badge">minimal data</span>
+            <span class="badge ok">active</span>
+            
+            <div class="micro muted" style="margin-top:2px">syed00959@gmail.com · 100%<span class="asterisk" title="Likely agency — primary user domain ≠ shop name">* agency</span></div>
+          </td>
+          <td class="num mono">1</td>
+          <td class="num mono">1</td>
+          <td class="num mono">1.0</td>
+          <td class="num mono">1</td>
+          <td class="num mono">1</td>
+          <td class="num"><span class="score-pill s7">7.0</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="nps-pill nps-mid">+0</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="score-pill s7">7</span></td>
+          <td class="num"><span class="trend-down">— silent</span></td>
+          <td class="low-reasons" title=""><span class="muted">—</span></td>
+          <td class="small muted">Apr 13 → Apr 13</td>
+          <td class="small muted">21d</td>
+        </tr>
+        
+        <tr class="row" data-queries="1" data-threads="1" data-mean="7.0" data-weighted="7.0" data-nps="0" data-users="1" data-weeks="1" data-last="7" data-inactive="49" data-name="kuvera" data-churn="dormant*" data-errors="0" data-silent="0" data-prom="0" data-det="0" data-trend="no recent data" data-lowcount="0" >
+          <td>
+            <strong>Kuvera</strong>
+             <span class="badge">minimal data</span>
+            <span class="badge dormant">dormant*</span>
+            
+            <div class="micro muted" style="margin-top:2px">hello@kuverajewelry.com · 100%</div>
+          </td>
+          <td class="num mono">1</td>
+          <td class="num mono">1</td>
+          <td class="num mono">1.0</td>
+          <td class="num mono">1</td>
+          <td class="num mono">1</td>
+          <td class="num"><span class="score-pill s7">7.0</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="nps-pill nps-mid">+0</span><span class="asterisk" title="Auto-scored (heuristic)">*</span></td>
+          <td class="num"><span class="score-pill s7">7</span></td>
+          <td class="num"><span class="muted">—</span></td>
+          <td class="low-reasons" title=""><span class="muted">—</span></td>
+          <td class="small muted">Mar 16 → Mar 16</td>
+          <td class="small muted">49d</td>
+        </tr>
+        </tbody>
+  </table>
+</div>
+
+<div id="debugPanel" class="debug-panel"></div>
+
+<footer>
+  Source: Drew AI datamart · sentiment auto-scored via tiered rubric (SP/MP/MN/SN signals, 5-baseline, cap [1,10]) · test/demo shops excluded per CLAUDE.md rules.
+  <div style="margin-top:6px; color:#fbbf24">⚠ Metrics marked <span class="asterisk">*</span> are heuristic. Toggle debug mode to see definitions and calculation steps.</div>
+</footer>
+
+<script>
+
+const METRIC_DEFS = {"mean": {"name": "Mean Score", "formula": "mean(thread.score for thread in threads)", "definition": "Simple arithmetic average of all thread scores for this shop. Each thread scored 1\u201310 via the tiered rubric.", "confidence": "heuristic", "caveat": "Scores are auto-generated via regex/pattern matching \u2014 may differ from human scoring by \u00b11. Asterisk indicates this."}, "weighted": {"name": "Query-weighted Score", "formula": "sum(thread.score \u00d7 thread.n_queries) / total_queries", "definition": "Weighted average \u2014 longer threads (more queries) count more. Tends to give credit to deep engagement.", "confidence": "heuristic", "caveat": "Same caveat as Mean \u2014 auto-scored."}, "nps": {"name": "Reaction NPS", "formula": "(promoter_queries / total_queries \u2212 detractor_queries / total_queries) \u00d7 100", "definition": "NPS-style metric. Promoter = queries in threads scored 8\u201310. Passive = 6\u20137. Detractor = 0\u20135. Calculated on queries not threads (so long good threads move the needle more).", "confidence": "heuristic", "caveat": "Depends on auto-scoring accuracy + the 8/6/0 bucketing choice. Range: \u2212100 to +100."}, "total_queries": {"name": "Total Queries", "formula": "COUNT(rows WHERE shop_id = X)", "definition": "Total number of individual user messages sent to Drew AI in this shop, across all threads.", "confidence": "factual", "caveat": "Direct row count from datamart \u2014 no heuristics."}, "total_threads": {"name": "Threads", "formula": "COUNT(DISTINCT thread_id WHERE shop_id = X)", "definition": "Number of distinct conversation threads started by this shop.", "confidence": "factual"}, "avg_queries_per_thread": {"name": "Avg queries per thread", "formula": "total_queries / total_threads", "definition": "Proxy for engagement depth. Higher = user goes deeper in each conversation. Platform average is ~4.4.", "confidence": "factual"}, "users_count": {"name": "Users", "formula": "COUNT(DISTINCT user_email WHERE shop_id = X)", "definition": "Unique user accounts that queried Drew AI from this shop.", "confidence": "factual"}, "weeks_active": {"name": "Weeks active", "formula": "COUNT(DISTINCT ISO_WEEK(thread_created_at))", "definition": "Calendar weeks where at least one thread was started. Gaps don't reduce the count.", "confidence": "factual", "caveat": "Uses ISO week (Mon\u2013Sun). A thread on Sunday + one on Monday = 2 weeks."}, "errors": {"name": "Errored threads", "formula": "COUNT(threads WHERE status = \"error\")", "definition": "Threads where Drew AI returned an error status (not including interrupted/busy).", "confidence": "factual"}, "silent_rate": {"name": "Silent response rate", "formula": "COUNT(queries WHERE response_length = 0) / total_queries \u00d7 100", "definition": "Percentage of queries where Drew returned an empty response (no text at all). Platform-wide is ~3%.", "confidence": "factual", "caveat": "A non-error status with 0-length response = silent failure. Worth flagging to product."}, "peak_score": {"name": "Peak score", "formula": "max(thread.score for thread in threads)", "definition": "The best-scoring single thread for this shop. Shows what Drew can do when it works for them.", "confidence": "heuristic"}, "worst_score": {"name": "Worst score", "formula": "min(thread.score for thread in threads)", "definition": "The lowest-scoring single thread. Shows the failure mode.", "confidence": "heuristic"}, "last_score": {"name": "Last thread score", "formula": "score of thread with max(thread_created_at)", "definition": "Score of the most recent thread. Leading indicator \u2014 are they currently happy or currently frustrated?", "confidence": "heuristic"}, "trend": {"name": "Recent trend", "formula": "mean(last 14d scores) \u2212 mean(prior 14d scores). \u22650.5 \u2192 improving. \u2264\u22120.5 \u2192 declining.", "definition": "Sentiment direction over time. Requires at least 1 thread in each period.", "confidence": "heuristic", "caveat": "Small sample sizes are common \u2014 trend can flip on a single thread."}, "low_reasons": {"name": "Low-score patterns", "formula": "For threads with score < 7, count negative signals (SN1\u2013SN6) per shop; threads with no SN signal (just a low positive count) \u2192 \"shallow\".", "definition": "Failure-mode breakdown for sub-7 threads. Hover the cell for example topics. Labels: pushback (user said \"wrong\"), scripted (user wrote step-by-step prompt), error (hard fail), delivery-fail (interrupted/busy/silent/soft-fail), ack-only (Drew promised but never delivered), shallow (no insight, no structure \u2014 score floor came from baseline 5).", "confidence": "heuristic", "caveat": "Same auto-scoring caveat as Mean/NPS. A thread can fire multiple SN codes \u2014 counts can exceed thread count."}, "primary_user": {"name": "Primary user", "formula": "user_email with MAX(COUNT(queries)) per shop", "definition": "The individual account that sent the most queries for this shop.", "confidence": "factual"}, "is_agency": {"name": "Agency-operated?", "formula": "Primary user's email domain does not overlap with shop name tokens", "definition": "Heuristic: if the daily user's @domain doesn't match the shop's name (e.g. brand-hackers.co using wearelittles shop), it's likely an agency running the account.", "confidence": "heuristic", "caveat": "Only reliable when shop name is resolved. Agency accounts have different retention dynamics."}, "churn_status": {"name": "Churn status", "formula": "Cross-reference with Mantle #alerts-mantle Slack channel", "definition": "unsubscribed/uninstalled from Mantle. dormant* = no queries for 21+ days (inferred). active = queried within last 21d. unknown = no churn data available.", "confidence": "mixed", "caveat": "Explicit unsubscribe/uninstall events only covered for shops I could map. \"dormant*\" is inferred from inactivity \u2014 not confirmed churn."}, "days_inactive": {"name": "Days since last query", "formula": "(today \u2212 max(thread_created_at)).days", "definition": "Days since the last Drew AI query from this shop.", "confidence": "factual"}, "avg_response_length": {"name": "Avg response length", "formula": "mean(response_length across all queries)", "definition": "Character count of Drew's responses averaged across queries. Higher = more substantive answers (tables, lists, explanations).", "confidence": "factual", "caveat": "Not the same as quality \u2014 a long wrong answer is worse than a short right one. Interpret with score."}};
+const metricData = {"mean": {"value": "6.64 / 10", "steps": ["Aggregate across 78 shops:", "sum(shop.mean \u00d7 shop.queries) = 10018.2", "total_queries = 1509", "result = 10018.2 / 1509 = 6.64"]}, "nps": {"value": "+26", "steps": ["Aggregated across all 78 shops:", "promoter_queries = 597", "detractor_queries = 207", "total = 1509", "result = (597 \u2212 207) / 1509 \u00d7 100 = 26"]}, "total_queries": {"value": 1509, "steps": ["SELECT COUNT(*) FROM datamart WHERE shop_id IS NOT NULL AND not test/demo \u2192 1509"]}, "total_threads": {"value": 822, "steps": ["SELECT COUNT(DISTINCT thread_id) \u2192 822"]}, "churn_status": {"value": "1 churned \u00b7 36 dormant*", "steps": ["Unsubscribed or uninstalled (from Mantle): 1", "No queries in 21+ days (inferred): 36", "Active: 41"]}};
+
+function toggleDebug() {
+  const btn = document.getElementById('debugBtn');
+  const on = document.body.classList.toggle('debug');
+  btn.classList.toggle('on', on);
+  document.getElementById('debugState').textContent = on ? 'ON' : 'OFF';
+  if (!on) closePanel();
+}
+function openPanel(metricKey) {
+  if (!document.body.classList.contains('debug')) return;
+  const def = METRIC_DEFS[metricKey];
+  if (!def) return;
+  const data = metricData[metricKey] || {};
+  const panel = document.getElementById('debugPanel');
+  const confidenceColor = {'factual':'#34d399','heuristic':'#fb923c','mixed':'#fbbf24'}[def.confidence] || '#8b93a7';
+  panel.innerHTML = `
+    <button class="close" onclick="closePanel()">×</button>
+    <h3>Metric definition</h3>
+    <h2>${def.name}</h2>
+    <div class="def-block">
+      <div class="def-label">Confidence</div>
+      <div style="color:${confidenceColor}; font-weight:600; text-transform:uppercase; letter-spacing:0.05em; font-size:11px">${def.confidence}</div>
+    </div>
+    <div class="def-block">
+      <div class="def-label">Definition</div>
+      <div>${def.definition}</div>
+    </div>
+    <div class="def-block">
+      <div class="def-label">Formula</div>
+      <div class="formula">${def.formula}</div>
+    </div>
+    ${data.value !== undefined ? `
+    <div class="def-block">
+      <div class="def-label">This shop's value</div>
+      <div class="value">${data.value}</div>
+    </div>` : ''}
+    ${data.steps && data.steps.length ? `
+    <div class="def-block">
+      <div class="def-label">Calculation steps</div>
+      ${data.steps.map(s => '<div class="calc-step">' + s + '</div>').join('')}
+    </div>` : ''}
+    ${def.caveat ? `<div class="caveat-box"><strong>Caveat:</strong> ${def.caveat}</div>` : ''}
+  `;
+  panel.classList.add('open');
+}
+function closePanel() { document.getElementById('debugPanel').classList.remove('open'); }
+document.addEventListener('click', (e) => {
+  const el = e.target.closest('.debuggable');
+  if (el && document.body.classList.contains('debug')) {
+    e.stopPropagation();
+    openPanel(el.dataset.metric);
+  }
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') closePanel();
+  if (e.key === 'd' && !e.target.matches('input,textarea')) toggleDebug();
+});
+
+
+const table = document.getElementById('shops-table');
+const tbody = table.querySelector('tbody');
+const rows = Array.from(tbody.querySelectorAll('tr'));
+const search = document.getElementById('search');
+
+search.addEventListener('input', filterRows);
+const allChip = document.querySelector('.filter-chip[data-filter="all"]');
+document.querySelectorAll('.filter-chip').forEach(c => c.addEventListener('click', () => {
+  if (c.dataset.filter === 'all') {
+    document.querySelectorAll('.filter-chip').forEach(x => x.classList.remove('active'));
+    allChip.classList.add('active');
+  } else {
+    c.classList.toggle('active');
+    const anyOther = Array.from(document.querySelectorAll('.filter-chip'))
+      .some(x => x.dataset.filter !== 'all' && x.classList.contains('active'));
+    if (anyOther) allChip.classList.remove('active');
+    else allChip.classList.add('active');
+  }
+  filterRows();
+}));
+
+function rowMatches(r, f) {
+  const queries = +r.dataset.queries;
+  const nps = +r.dataset.nps;
+  const churn = r.dataset.churn;
+  const trend = r.dataset.trend;
+  if (f === 'active')    return queries >= 3;
+  if (f === 'power')     return queries >= 20;
+  if (f === 'detractor') return nps < 0 && queries >= 3;
+  if (f === 'promoter')  return nps >= 20 && queries >= 3;
+  if (f === 'errors')    return +r.dataset.errors > 0;
+  if (f === 'churned')   return ['unsubscribed','uninstalled'].includes(churn);
+  if (f === 'dormant')   return churn === 'dormant*';
+  if (f === 'improving') return trend === 'improving';
+  if (f === 'declining') return trend === 'declining';
+  return true;
+}
+
+function filterRows() {
+  const q = search.value.toLowerCase();
+  const activeFilters = Array.from(document.querySelectorAll('.filter-chip.active'))
+    .map(c => c.dataset.filter).filter(f => f !== 'all');
+  const visible = [];
+  rows.forEach(r => {
+    const nameOk = !q || r.dataset.name.includes(q);
+    // AND semantics: row must pass every active filter
+    const filterOk = activeFilters.every(f => rowMatches(r, f));
+    const show = nameOk && filterOk;
+    r.style.display = show ? '' : 'none';
+    if (show) visible.push(r);
+  });
+  updateKPIs(visible);
+}
+
+function updateKPIs(visible) {
+  const fmt = n => n.toLocaleString('en-US');
+  let queries=0, threads=0, users=0, errors=0, silent=0, prom=0, det=0, churned=0, dormant=0, active=0, weightedMean=0;
+  visible.forEach(r => {
+    const q = +r.dataset.queries;
+    queries  += q;
+    threads  += +r.dataset.threads;
+    users    += +r.dataset.users;
+    errors   += +r.dataset.errors;
+    silent   += +r.dataset.silent;
+    prom     += +r.dataset.prom;
+    det      += +r.dataset.det;
+    weightedMean += (+r.dataset.mean) * q;
+    if (q >= 3) active++;
+    if (['unsubscribed','uninstalled'].includes(r.dataset.churn)) churned++;
+    if (r.dataset.churn === 'dormant*') dormant++;
+  });
+  const shops = visible.length;
+  const mean = queries ? weightedMean / queries : 0;
+  const nps = queries ? Math.round((prom/queries - det/queries) * 100) : 0;
+  document.getElementById('kpi-shops').textContent   = fmt(shops);
+  document.getElementById('kpi-active').textContent  = fmt(active);
+  document.getElementById('kpi-queries').textContent = fmt(queries);
+  document.getElementById('kpi-threads').textContent = fmt(threads);
+  document.getElementById('kpi-users').textContent   = fmt(users);
+  document.getElementById('kpi-users-sub').textContent = shops === rows.length ? 'all shops' : shops + ' shop' + (shops===1?'':'s');
+  document.getElementById('kpi-mean').textContent    = mean.toFixed(2);
+  const npsEl = document.getElementById('kpi-nps');
+  npsEl.textContent = (nps>=0?'+':'') + nps;
+  npsEl.style.color = nps >= 10 ? '#34d399' : nps >= -20 ? '#fb923c' : '#f87171';
+  document.getElementById('kpi-churn').textContent   = fmt(churned);
+  document.getElementById('kpi-dormant').textContent = fmt(dormant);
+  document.getElementById('kpi-errors').textContent  = fmt(errors);
+  document.getElementById('kpi-silent').textContent  = fmt(silent);
+}
+
+let sortKey = 'nps', sortDir = 'desc';
+document.querySelectorAll('th[data-sort]').forEach(th => {
+  th.addEventListener('click', (e) => {
+    if (e.target.closest('.debuggable') && document.body.classList.contains('debug')) return;
+    const key = th.dataset.sort;
+    if (sortKey === key) sortDir = (sortDir === 'asc' ? 'desc' : 'asc');
+    else { sortKey = key; sortDir = 'desc'; }
+    document.querySelectorAll('th').forEach(x => x.classList.remove('sort-asc','sort-desc'));
+    th.classList.add('sort-' + sortDir);
+    rows.sort((a,b) => {
+      if (key==='name') {
+        const r = a.dataset.name.localeCompare(b.dataset.name);
+        return sortDir==='asc' ? r : -r;
+      }
+      if (key==='trend') {
+        const order = {'trend-up':3,'trend-flat':2,'trend-down':1};
+        const av = Object.keys(order).find(c => a.querySelector('.'+c)) || '';
+        const bv = Object.keys(order).find(c => b.querySelector('.'+c)) || '';
+        const delta = (order[av]||0) - (order[bv]||0);
+        return sortDir==='asc' ? delta : -delta;
+      }
+      const dsKey = {queries:'queries',threads:null,avgq:null,users:'users',weeks:'weeks',mean:'mean',nps:'nps',last:'last',inactive:'inactive',first:null,lowreasons:'lowcount'}[key];
+      let av, bv;
+      if (dsKey) {
+        av = parseFloat(a.dataset[dsKey]) || 0;
+        bv = parseFloat(b.dataset[dsKey]) || 0;
+      } else {
+        const idx = {queries:1,threads:2,avgq:3,users:4,weeks:5,mean:6,nps:7,last:8,inactive:12,first:11}[key];
+        av = parseFloat(a.children[idx].innerText.replace(/[^\d.\-]/g,''))||0;
+        bv = parseFloat(b.children[idx].innerText.replace(/[^\d.\-]/g,''))||0;
+      }
+      return sortDir==='asc' ? av-bv : bv-av;
+    });
+    rows.forEach(r => tbody.appendChild(r));
+  });
+});
+document.querySelector('th[data-sort="queries"]').click();
+</script>
+</div></body></html>

@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>VOYLLA — Drew AI Analysis</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { background: #0b0d12; color: #e7ebf3; font-family: -apple-system, BlinkMacSystemFont, "Inter", "SF Pro Display", "Segoe UI", sans-serif; font-size: 14px; line-height: 1.5; -webkit-font-smoothing: antialiased; }
+.wrap { max-width: 1500px; margin: 0 auto; padding: 28px 32px 80px; }
+h1 { font-size: 24px; font-weight: 600; letter-spacing: -0.01em; }
+h2 { font-size: 16px; font-weight: 600; margin-bottom: 14px; color: #f3f5fa; }
+h3 { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: #8b93a7; margin-bottom: 10px; }
+a { color: #5fb8ff; text-decoration: none; }
+a:hover { text-decoration: underline; }
+.muted { color: #8b93a7; }
+.small { font-size: 12px; }
+.micro { font-size: 11px; }
+.mono { font-family: ui-monospace, "SF Mono", Menlo, monospace; }
+.card { background: #11151e; border: 1px solid #1a1f2b; border-radius: 12px; padding: 20px; margin-bottom: 14px; }
+.card.caveat { background: rgba(234,179,8,0.04); border-color: rgba(234,179,8,0.22); }
+.header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 22px; padding-bottom: 18px; border-bottom: 1px solid #1a1f2b; gap: 20px; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th { text-align: left; padding: 10px 12px; color: #8b93a7; font-weight: 500; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; border-bottom: 1px solid #1a1f2b; cursor: pointer; user-select: none; position: relative; }
+th:hover { color: #e7ebf3; }
+td { padding: 11px 12px; border-bottom: 1px solid #151a24; vertical-align: top; }
+tr.row:hover { background: #161b26; cursor: pointer; }
+td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.score-pill { display: inline-flex; align-items: center; justify-content: center; min-width: 38px; padding: 3px 10px; border-radius: 8px; font-weight: 600; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.s10,.s9,.s8 { background: rgba(52,211,153,0.15); color: #34d399; }
+.s7,.s6 { background: rgba(96,165,250,0.15); color: #60a5fa; }
+.s5,.s4 { background: rgba(251,146,60,0.15); color: #fb923c; }
+.s3,.s2,.s1 { background: rgba(248,113,113,0.17); color: #f87171; }
+.nps-pill { display: inline-block; padding: 3px 10px; border-radius: 8px; font-weight: 600; font-size: 12px; font-variant-numeric: tabular-nums; }
+.nps-good { background: rgba(52,211,153,0.15); color: #34d399; }
+.nps-mid { background: rgba(251,146,60,0.15); color: #fb923c; }
+.nps-bad { background: rgba(248,113,113,0.17); color: #f87171; }
+.badge { display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 11px; font-weight: 500; background: #1a1f2b; color: #8b93a7; }
+.badge.err { background: rgba(248,113,113,0.15); color: #f87171; }
+.badge.warn { background: rgba(251,146,60,0.15); color: #fb923c; }
+.badge.ok { background: rgba(52,211,153,0.15); color: #34d399; }
+.badge.churned { background: rgba(168,85,247,0.18); color: #c084fc; }
+.badge.dormant { background: rgba(107,116,135,0.25); color: #b9c0d0; }
+.trend-up { color: #34d399; } .trend-down { color: #f87171; } .trend-flat { color: #8b93a7; }
+.asterisk { color: #fbbf24; margin-left: 2px; cursor: help; font-weight: bold; }
+
+/* Debug mode */
+.debug-toggle { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 8px; background: #1a1f2b; color: #8b93a7; cursor: pointer; font-size: 12px; user-select: none; border: 1px solid #1a1f2b; }
+.debug-toggle:hover { color: #e7ebf3; }
+.debug-toggle.on { background: rgba(251,191,36,0.15); color: #fbbf24; border-color: rgba(251,191,36,0.35); }
+.debug-toggle .dot { width: 8px; height: 8px; border-radius: 50%; background: #3a4252; }
+.debug-toggle.on .dot { background: #fbbf24; box-shadow: 0 0 8px rgba(251,191,36,0.5); }
+.debuggable { position: relative; }
+body.debug .debuggable { cursor: help; outline: 1px dashed rgba(251,191,36,0.3); outline-offset: 2px; border-radius: 4px; }
+body.debug .debuggable:hover { outline-color: #fbbf24; background: rgba(251,191,36,0.04); }
+body.debug .debuggable::after { content: '?'; position: absolute; top: -6px; right: -6px; width: 16px; height: 16px; border-radius: 50%; background: #fbbf24; color: #0b0d12; font-size: 10px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+
+/* Debug panel */
+.debug-panel { position: fixed; top: 0; right: 0; width: 480px; height: 100vh; background: #11151e; border-left: 1px solid rgba(251,191,36,0.35); padding: 22px; overflow-y: auto; z-index: 1000; transform: translateX(100%); transition: transform 0.2s; box-shadow: -10px 0 40px rgba(0,0,0,0.5); }
+.debug-panel.open { transform: translateX(0); }
+.debug-panel .close { position: absolute; top: 12px; right: 14px; background: transparent; border: none; color: #8b93a7; font-size: 22px; cursor: pointer; }
+.debug-panel h3 { color: #fbbf24; font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 6px; }
+.debug-panel h2 { font-size: 18px; color: #f3f5fa; margin-bottom: 16px; margin-top: 4px; }
+.debug-panel .def-block { margin-bottom: 16px; padding-bottom: 14px; border-bottom: 1px solid #1a1f2b; }
+.debug-panel .def-block:last-child { border-bottom: none; }
+.debug-panel .def-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; color: #8b93a7; margin-bottom: 4px; }
+.debug-panel .formula { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 12.5px; background: #0e1219; padding: 10px 12px; border-radius: 6px; color: #c4cee0; overflow-x: auto; border-left: 2px solid #fbbf24; }
+.debug-panel .calc-step { font-family: ui-monospace, Menlo, monospace; font-size: 11.5px; color: #b9c0d0; padding: 3px 0; }
+.debug-panel .value { font-size: 24px; font-weight: 600; color: #fbbf24; font-variant-numeric: tabular-nums; }
+.debug-panel .caveat-box { background: rgba(248,113,113,0.08); border-left: 2px solid #f87171; padding: 10px 12px; border-radius: 4px; font-size: 12.5px; color: #fbb1b1; margin-top: 6px; }
+
+footer { margin-top: 40px; padding-top: 20px; border-top: 1px solid #1a1f2b; text-align: center; color: #6b7487; font-size: 11px; }
+
+.kpi-grid { display:grid; grid-template-columns: repeat(6,1fr); gap:12px; margin-bottom:14px; }
+.kpi { background:#11151e; border:1px solid #1a1f2b; border-radius:12px; padding:14px 16px; }
+.kpi .lbl { font-size:10px; text-transform:uppercase; letter-spacing:0.06em; color:#8b93a7; margin-bottom:6px; }
+.kpi .val { font-size:24px; font-weight:600; letter-spacing:-0.02em; }
+.kpi .sub { font-size:10px; color:#6b7487; margin-top:2px; }
+.lbl-mini { font-size:10px; text-transform:uppercase; letter-spacing:0.06em; color:#8b93a7; margin-bottom:4px; }
+.meta-val { font-size:18px; font-weight:600; letter-spacing:-0.01em; }
+div.row { display:grid; grid-template-columns:1.6fr 1fr; gap:14px; margin-bottom:14px; }
+.chart-wrap { position:relative; height:260px; }
+.caret { display:inline-block; width:10px; color:#6b7487; transition:transform 0.15s; margin-right:4px; }
+tr.expanded .caret { transform:rotate(90deg); }
+tr.detail-row td { border-bottom:1px solid #1a1f2b; padding:14px 18px 16px 38px; font-size:12.5px; color:#b9c0d0; background:#0e1219; }
+tr.detail-row .q { margin:5px 0; padding-left:14px; border-left:2px solid #2a3142; }
+tr.detail-row .signal-reason { margin-top:10px; padding-top:10px; border-top:1px dashed #1a1f2b; font-size:11.5px; color:#8b93a7; }
+tr.detail-row .signal-reason span { display:inline-block; margin-right:12px; }
+tr.detail-row.hidden { display:none; }
+.signal-chip { display:inline-block; padding:2px 7px; border-radius:4px; font-size:10px; font-weight:600; margin:2px 3px 2px 0; font-family:ui-monospace,monospace; }
+.sig-pos { background:rgba(52,211,153,0.15); color:#34d399; }
+.sig-neg { background:rgba(248,113,113,0.17); color:#f87171; }
+.back-link { color:#8b93a7; font-size:13px; display:inline-block; margin-bottom:10px; }
+.back-link:hover { color:#e7ebf3; }
+</style>
+</head><body><div class="wrap">
+
+<a href="../index.html" class="back-link">← All shops</a>
+
+<div class="header">
+  <div>
+    <h1>VOYLLA</h1>
+    <p class="muted" style="margin-top:4px">shop_id <span class="mono">61094723750</span> · <span class="badge ok">active</span> · brijpal.singh@voylla.com (100%)</p>
+  </div>
+  <div style="text-align:right">
+    <div class="debug-toggle" id="debugBtn" onclick="toggleDebug()">
+      <span class="dot"></span>
+      <span>Debug: <span id="debugState">OFF</span></span>
+      <span class="micro muted">· D</span>
+    </div>
+    <div class="muted small" style="margin-top:10px">
+      <div>Feb 19, 2026 → Apr 26, 2026</div>
+      <div>39 queries · 39 threads · 4 weeks</div>
+    </div>
+  </div>
+</div>
+
+
+<div class="card" style="margin-bottom:14px">
+  <h2 style="margin-bottom:10px">Customer</h2>
+  <div style="display:grid; grid-template-columns: repeat(4, 1fr); gap:14px">
+    <div>
+      <div class="lbl-mini">Monthly GMV</div>
+      <div class="meta-val">₹9.8K</div>
+      <div class="micro muted">810 orders</div>
+    </div>
+    <div>
+      <div class="lbl-mini">DataDrew plan</div>
+      <div class="meta-val" style="color:#c084fc">Free</div>
+      <div class="micro muted"></div>
+    </div>
+    <div>
+      <div class="lbl-mini">Shopify plan</div>
+      <div class="meta-val" style="font-size:16px">Shopify Plus</div>
+      <div class="micro muted">114.5K customers · 11.3K products</div>
+    </div>
+    <div>
+      <div class="lbl-mini">Integrations connected</div>
+      <div style="margin-top:4px"><span class="muted small">none connected</span></div>
+    </div>
+  </div>
+</div>
+
+<div class="card" style="margin-bottom:22px">
+  <h2 style="margin-bottom:10px">Platform adoption <span class="micro muted" style="font-weight:400">· last 90 days from Mixpanel</span></h2>
+  <div class="kpi-grid" style="grid-template-columns: repeat(6, 1fr); margin-bottom:0">
+    <div class="kpi"><div class="lbl" title="drew_ai_message_sent from Mixpanel">Messages (90d)</div><div class="val" style="font-size:20px">1</div></div><div class="kpi"><div class="lbl" title="has_attachments=true · 0.0% of msgs">File uploads</div><div class="val" style="font-size:20px">0</div></div><div class="kpi"><div class="lbl" title="drew_ai_report_downloaded (HTML export)">Reports downloaded</div><div class="val" style="font-size:20px">0</div></div><div class="kpi"><div class="lbl" title="created · triggered">Automations</div><div class="val" style="font-size:20px">0</div></div><div class="kpi"><div class="lbl" title="drew_ai_thread_shared">Threads shared</div><div class="val" style="font-size:20px">0</div></div><div class="kpi"><div class="lbl" title="User pressed Stop (frustration signal)">Generation stops</div><div class="val" style="font-size:20px">0</div></div>
+  </div>
+  
+</div>
+
+
+<div class="kpi-grid">
+  <div class="kpi debuggable" data-metric="mean"><div class="lbl">Mean<span class="asterisk">*</span></div><div class="val" style="color:#fb923c">6.33</div><div class="sub">39 threads</div></div>
+  <div class="kpi debuggable" data-metric="weighted"><div class="lbl">Weighted<span class="asterisk">*</span></div><div class="val" style="color:#fb923c">6.33</div><div class="sub">by query count</div></div>
+  <div class="kpi debuggable" data-metric="nps"><div class="lbl">NPS<span class="asterisk">*</span></div><div class="val" style="color:#f87171">-28</div><div class="sub">0p / 28ps / 11d</div></div>
+  <div class="kpi debuggable" data-metric="trend"><div class="lbl">Trend<span class="asterisk">*</span></div><div class="val" style="font-size:18px"><span class="trend-flat">→ +0.0</span></div><div class="sub">last 2 wks vs prior</div></div>
+  <div class="kpi debuggable" data-metric="last_score"><div class="lbl">Last thread<span class="asterisk">*</span></div><div class="val"><span class="score-pill s7">7</span></div><div class="sub">most recent</div></div>
+  <div class="kpi debuggable" data-metric="errors"><div class="lbl">Reliability</div><div class="val" style="color:#f87171">2/2</div><div class="sub">err / silent</div></div>
+</div>
+
+<div class="kpi-grid" style="grid-template-columns: repeat(6, 1fr); margin-bottom:22px">
+  <div class="kpi debuggable" data-metric="total_queries"><div class="lbl">Queries</div><div class="val">39</div></div>
+  <div class="kpi debuggable" data-metric="avg_queries_per_thread"><div class="lbl">Avg q/thread</div><div class="val">1.0</div><div class="sub">platform avg 4.4</div></div>
+  <div class="kpi debuggable" data-metric="users_count"><div class="lbl">Users</div><div class="val">1</div></div>
+  <div class="kpi debuggable" data-metric="weeks_active"><div class="lbl">Weeks active</div><div class="val">4</div></div>
+  <div class="kpi debuggable" data-metric="days_inactive"><div class="lbl">Inactive</div><div class="val">9<span style="font-size:13px;color:#6b7487">d</span></div></div>
+  <div class="kpi debuggable" data-metric="avg_response_length"><div class="lbl">Avg resp len</div><div class="val">2327</div><div class="sub">chars</div></div>
+</div>
+
+<div class="row">
+  <div class="card">
+    <h2>Sentiment trend</h2>
+    <div class="chart-wrap"><canvas id="trendChart"></canvas></div>
+  </div>
+  <div class="card">
+    <h2>Reaction distribution</h2>
+    <div class="chart-wrap"><canvas id="npsChart"></canvas></div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>Thread-by-thread · click any row to expand queries + signal reasoning</h2>
+  <table>
+    <thead><tr>
+      <th style="width:4%"></th><th style="width:4%">#</th>
+      <th style="width:11%">When</th><th style="width:12%">User</th>
+      <th style="width:5%" class="num">Q's</th>
+      <th>Topic (first query)</th>
+      <th style="width:7%" class="num">Score</th>
+      <th style="width:22%">Signals</th>
+    </tr></thead>
+    <tbody id="threadBody"></tbody>
+  </table>
+</div>
+
+<div class="card caveat">
+  <h2 style="color:#fbbf24">Scoring rubric (auto-applied to every thread)</h2>
+  <p class="small muted" style="margin-bottom:10px">Baseline 5 (neutral). Signals add/subtract · cap [1,10]. Automated pattern matching on query text + AI response heuristics. Click any signal chip in the thread table to see which regex matched.</p>
+  <div style="display:grid; grid-template-columns:1fr 1fr; gap:18px">
+    <div>
+      <h3 style="color:#34d399">Positive</h3>
+      <table style="font-size:12.5px">
+        <tr><td style="padding:5px 8px;color:#86efac"><span class="mono">SP1 +1</span></td><td style="padding:5px 8px">Insight-level output (numbers + insight phrase / structured response)</td></tr>
+        <tr><td style="padding:5px 8px;color:#86efac"><span class="mono">MP1 +1</span></td><td style="padding:5px 8px">Structured response (tables, bold-label rows, or markdown headers)</td></tr>
+        <tr><td style="padding:5px 8px;color:#86efac"><span class="mono">MP2 +1</span></td><td style="padding:5px 8px">≥3 coherent queries</td></tr>
+        <tr><td style="padding:5px 8px;color:#86efac"><span class="mono">MP3 +1</span></td><td style="padding:5px 8px">Final query is specific drill-down</td></tr>
+        <tr><td style="padding:5px 8px;color:#86efac"><span class="mono">MP4 +1</span></td><td style="padding:5px 8px">Follow-up refines (filter/compare/also)</td></tr>
+      </table>
+    </div>
+    <div>
+      <h3 style="color:#f87171">Negative</h3>
+      <table style="font-size:12.5px">
+        <tr><td style="padding:5px 8px;color:#fca5a5"><span class="mono">SN1 −1</span></td><td style="padding:5px 8px">Corrective pushback ("wrong", "off", "not what")</td></tr>
+        <tr><td style="padding:5px 8px;color:#fca5a5"><span class="mono">SN2 −1</span></td><td style="padding:5px 8px">Prescriptive escalation (Steps:, shop_id)</td></tr>
+        <tr><td style="padding:5px 8px;color:#fca5a5"><span class="mono">SN3 −1</span></td><td style="padding:5px 8px">Thread errored (hard failure)</td></tr>
+        <tr><td style="padding:5px 8px;color:#fca5a5"><span class="mono">SN4 −1</span></td><td style="padding:5px 8px">Delivery failure (interrupted / busy / silent / soft-failed: "I can't / rate-limited")</td></tr>
+        <tr><td style="padding:5px 8px;color:#fca5a5"><span class="mono">SN6 −1</span></td><td style="padding:5px 8px">Acknowledgment-only ("Let me gather data..." with no delivery)</td></tr>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div id="debugPanel" class="debug-panel"></div>
+
+<footer><a href="../index.html">← Back to all shops</a> · Source: Drew AI datamart · Press <kbd>D</kbd> for debug mode</footer>
+
+<script>
+
+const METRIC_DEFS = {"mean": {"name": "Mean Score", "formula": "mean(thread.score for thread in threads)", "definition": "Simple arithmetic average of all thread scores for this shop. Each thread scored 1\u201310 via the tiered rubric.", "confidence": "heuristic", "caveat": "Scores are auto-generated via regex/pattern matching \u2014 may differ from human scoring by \u00b11. Asterisk indicates this."}, "weighted": {"name": "Query-weighted Score", "formula": "sum(thread.score \u00d7 thread.n_queries) / total_queries", "definition": "Weighted average \u2014 longer threads (more queries) count more. Tends to give credit to deep engagement.", "confidence": "heuristic", "caveat": "Same caveat as Mean \u2014 auto-scored."}, "nps": {"name": "Reaction NPS", "formula": "(promoter_queries / total_queries \u2212 detractor_queries / total_queries) \u00d7 100", "definition": "NPS-style metric. Promoter = queries in threads scored 8\u201310. Passive = 6\u20137. Detractor = 0\u20135. Calculated on queries not threads (so long good threads move the needle more).", "confidence": "heuristic", "caveat": "Depends on auto-scoring accuracy + the 8/6/0 bucketing choice. Range: \u2212100 to +100."}, "total_queries": {"name": "Total Queries", "formula": "COUNT(rows WHERE shop_id = X)", "definition": "Total number of individual user messages sent to Drew AI in this shop, across all threads.", "confidence": "factual", "caveat": "Direct row count from datamart \u2014 no heuristics."}, "total_threads": {"name": "Threads", "formula": "COUNT(DISTINCT thread_id WHERE shop_id = X)", "definition": "Number of distinct conversation threads started by this shop.", "confidence": "factual"}, "avg_queries_per_thread": {"name": "Avg queries per thread", "formula": "total_queries / total_threads", "definition": "Proxy for engagement depth. Higher = user goes deeper in each conversation. Platform average is ~4.4.", "confidence": "factual"}, "users_count": {"name": "Users", "formula": "COUNT(DISTINCT user_email WHERE shop_id = X)", "definition": "Unique user accounts that queried Drew AI from this shop.", "confidence": "factual"}, "weeks_active": {"name": "Weeks active", "formula": "COUNT(DISTINCT ISO_WEEK(thread_created_at))", "definition": "Calendar weeks where at least one thread was started. Gaps don't reduce the count.", "confidence": "factual", "caveat": "Uses ISO week (Mon\u2013Sun). A thread on Sunday + one on Monday = 2 weeks."}, "errors": {"name": "Errored threads", "formula": "COUNT(threads WHERE status = \"error\")", "definition": "Threads where Drew AI returned an error status (not including interrupted/busy).", "confidence": "factual"}, "silent_rate": {"name": "Silent response rate", "formula": "COUNT(queries WHERE response_length = 0) / total_queries \u00d7 100", "definition": "Percentage of queries where Drew returned an empty response (no text at all). Platform-wide is ~3%.", "confidence": "factual", "caveat": "A non-error status with 0-length response = silent failure. Worth flagging to product."}, "peak_score": {"name": "Peak score", "formula": "max(thread.score for thread in threads)", "definition": "The best-scoring single thread for this shop. Shows what Drew can do when it works for them.", "confidence": "heuristic"}, "worst_score": {"name": "Worst score", "formula": "min(thread.score for thread in threads)", "definition": "The lowest-scoring single thread. Shows the failure mode.", "confidence": "heuristic"}, "last_score": {"name": "Last thread score", "formula": "score of thread with max(thread_created_at)", "definition": "Score of the most recent thread. Leading indicator \u2014 are they currently happy or currently frustrated?", "confidence": "heuristic"}, "trend": {"name": "Recent trend", "formula": "mean(last 14d scores) \u2212 mean(prior 14d scores). \u22650.5 \u2192 improving. \u2264\u22120.5 \u2192 declining.", "definition": "Sentiment direction over time. Requires at least 1 thread in each period.", "confidence": "heuristic", "caveat": "Small sample sizes are common \u2014 trend can flip on a single thread."}, "low_reasons": {"name": "Low-score patterns", "formula": "For threads with score < 7, count negative signals (SN1\u2013SN6) per shop; threads with no SN signal (just a low positive count) \u2192 \"shallow\".", "definition": "Failure-mode breakdown for sub-7 threads. Hover the cell for example topics. Labels: pushback (user said \"wrong\"), scripted (user wrote step-by-step prompt), error (hard fail), delivery-fail (interrupted/busy/silent/soft-fail), ack-only (Drew promised but never delivered), shallow (no insight, no structure \u2014 score floor came from baseline 5).", "confidence": "heuristic", "caveat": "Same auto-scoring caveat as Mean/NPS. A thread can fire multiple SN codes \u2014 counts can exceed thread count."}, "primary_user": {"name": "Primary user", "formula": "user_email with MAX(COUNT(queries)) per shop", "definition": "The individual account that sent the most queries for this shop.", "confidence": "factual"}, "is_agency": {"name": "Agency-operated?", "formula": "Primary user's email domain does not overlap with shop name tokens", "definition": "Heuristic: if the daily user's @domain doesn't match the shop's name (e.g. brand-hackers.co using wearelittles shop), it's likely an agency running the account.", "confidence": "heuristic", "caveat": "Only reliable when shop name is resolved. Agency accounts have different retention dynamics."}, "churn_status": {"name": "Churn status", "formula": "Cross-reference with Mantle #alerts-mantle Slack channel", "definition": "unsubscribed/uninstalled from Mantle. dormant* = no queries for 21+ days (inferred). active = queried within last 21d. unknown = no churn data available.", "confidence": "mixed", "caveat": "Explicit unsubscribe/uninstall events only covered for shops I could map. \"dormant*\" is inferred from inactivity \u2014 not confirmed churn."}, "days_inactive": {"name": "Days since last query", "formula": "(today \u2212 max(thread_created_at)).days", "definition": "Days since the last Drew AI query from this shop.", "confidence": "factual"}, "avg_response_length": {"name": "Avg response length", "formula": "mean(response_length across all queries)", "definition": "Character count of Drew's responses averaged across queries. Higher = more substantive answers (tables, lists, explanations).", "confidence": "factual", "caveat": "Not the same as quality \u2014 a long wrong answer is worse than a short right one. Interpret with score."}};
+const metricData = {"mean": {"value": "6.33 / 10", "steps": ["14 thread scores: T1..T39 scores summed", "sum = 247", "count = 39", "result = 247 / 39 = 6.33"]}, "weighted": {"value": "6.33 / 10", "steps": ["sum(score \u00d7 queries) = 247", "total queries = 39", "weighted = 247 / 39 = 6.33"]}, "nps": {"value": "-28", "steps": ["Promoter queries (score 8-10): 0", "Passive queries (score 6-7): 28", "Detractor queries (score 0-5): 11", "Total queries: 39", "NPS = (0 / 39) \u2212 (11 / 39) \u00d7 100 = -28"]}, "total_queries": {"value": 39, "steps": ["COUNT(rows WHERE shop_id = 61094723750) = 39"]}, "total_threads": {"value": 39, "steps": ["COUNT(DISTINCT thread_id) = 39"]}, "avg_queries_per_thread": {"value": 1.0, "steps": ["39 queries / 39 threads = 1.0"]}, "users_count": {"value": 1, "steps": ["Distinct user_email values: 1", "Top users: brijpal.singh (39)"]}, "weeks_active": {"value": 4, "steps": ["4 distinct ISO weeks from Feb 19 to Apr 26"]}, "peak_score": {"value": 7, "steps": ["Best thread score: 7", "Topic: \"Where should I shift budget for better results?\""]}, "worst_score": {"value": 4, "steps": ["Worst thread score: 4", "Topic: \"You are running a scheduled automation for VOYLLA.\n\n## Analysis Task\nProvide a d\""]}, "last_score": {"value": 7, "steps": ["Most recent thread score: 7"]}, "trend": {"value": "stable", "steps": ["Recent 14d: 9 threads, mean 6.33", "Prior 14d: 29 threads, mean 6.31", "Delta: 0.02 \u2192 stable"]}, "errors": {"value": "2 errors, 0 interrupted, 0 busy, 2 silent queries", "steps": ["COUNT(threads WHERE status=error) = 2", "COUNT(threads WHERE status=interrupted) = 0", "COUNT(threads WHERE status=busy) = 0", "COUNT(queries WHERE response_length=0) = 2 (5.1%)"]}, "silent_rate": {"value": "5.1%", "steps": ["2 silent / 39 total = 5.1%"]}, "primary_user": {"value": "brijpal.singh@voylla.com", "steps": ["Top user by query count: brijpal.singh@voylla.com", "Queries: 39 of 39 (100%)", "Agency?: No or unknown"]}, "is_agency": {"value": "No", "steps": ["Primary user: brijpal.singh@voylla.com", "Shop name: VOYLLA", "Heuristic: domain match check"]}, "churn_status": {"value": "active", "steps": ["Lookup shop_id 61094723750 in Mantle churn data:", "Not in Mantle data.", "Fallback: days_inactive = 9", "\u2264 21d \u2192 \"active\""]}, "days_inactive": {"value": "9d", "steps": ["Today \u2212 last_seen (2026-04-26) = 9d"]}, "avg_response_length": {"value": "2327 chars", "steps": ["Mean of response_length across 39 queries = 2327"]}};
+
+function toggleDebug() {
+  const btn = document.getElementById('debugBtn');
+  const on = document.body.classList.toggle('debug');
+  btn.classList.toggle('on', on);
+  document.getElementById('debugState').textContent = on ? 'ON' : 'OFF';
+  if (!on) closePanel();
+}
+function openPanel(metricKey) {
+  if (!document.body.classList.contains('debug')) return;
+  const def = METRIC_DEFS[metricKey];
+  if (!def) return;
+  const data = metricData[metricKey] || {};
+  const panel = document.getElementById('debugPanel');
+  const confidenceColor = {'factual':'#34d399','heuristic':'#fb923c','mixed':'#fbbf24'}[def.confidence] || '#8b93a7';
+  panel.innerHTML = `
+    <button class="close" onclick="closePanel()">×</button>
+    <h3>Metric definition</h3>
+    <h2>${def.name}</h2>
+    <div class="def-block">
+      <div class="def-label">Confidence</div>
+      <div style="color:${confidenceColor}; font-weight:600; text-transform:uppercase; letter-spacing:0.05em; font-size:11px">${def.confidence}</div>
+    </div>
+    <div class="def-block">
+      <div class="def-label">Definition</div>
+      <div>${def.definition}</div>
+    </div>
+    <div class="def-block">
+      <div class="def-label">Formula</div>
+      <div class="formula">${def.formula}</div>
+    </div>
+    ${data.value !== undefined ? `
+    <div class="def-block">
+      <div class="def-label">This shop's value</div>
+      <div class="value">${data.value}</div>
+    </div>` : ''}
+    ${data.steps && data.steps.length ? `
+    <div class="def-block">
+      <div class="def-label">Calculation steps</div>
+      ${data.steps.map(s => '<div class="calc-step">' + s + '</div>').join('')}
+    </div>` : ''}
+    ${def.caveat ? `<div class="caveat-box"><strong>Caveat:</strong> ${def.caveat}</div>` : ''}
+  `;
+  panel.classList.add('open');
+}
+function closePanel() { document.getElementById('debugPanel').classList.remove('open'); }
+document.addEventListener('click', (e) => {
+  const el = e.target.closest('.debuggable');
+  if (el && document.body.classList.contains('debug')) {
+    e.stopPropagation();
+    openPanel(el.dataset.metric);
+  }
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') closePanel();
+  if (e.key === 'd' && !e.target.matches('input,textarea')) toggleDebug();
+});
+
+
+const threads = [{"n": 1, "date": "Feb 19", "time": "13:14", "user": "brijpal.singh", "queries": 1, "topic": "Where should I shift budget for better results?", "score": 7, "signals": ["SP1", "MP1"], "detail": [{"code": "SP1", "weight": 1, "reason": "Numeric finding + insight phrase (5003 chars)"}, {"code": "MP1", "weight": 1, "reason": "Structured response (0 bold-labels, 11 headers, 278 pipes)"}], "pos": 2, "neg": 0, "status": "idle", "avg_resp_len": 5461, "q": ["Where should I shift budget for better results?"]}, {"n": 2, "date": "Apr 08", "time": "02:30", "user": "brijpal.singh", "queries": 1, "topic": "You are running a scheduled automation for VOYLLA.\n\n## Analysis Task\nProvide a daily marketing perfo", "score": 7, "signals": ["SP1", "MP1"], "detail": [{"code": "SP1", "weight": 1, "reason": "Numeric finding + structured (1 bold-labels, 1 headers, 30 pipes) (1249 chars)"}, {"code": "MP1", "weight": 1, "reason": "Structured response (1 bold-labels, 1 headers, 30 pipes)"}], "pos": 2, "neg": 0, "status": "idle", "avg_resp_len": 1249, "q": ["You are running a scheduled automation for VOYLLA.\n\n## Analysis Task\nProvide a daily marketing performance pulse covering yesterday compared to the same day last week.\n\nStructure:\n\n1. **TL;DR** (2-3 sentences): Quick snapshot of yesterday's marketing performance. Was it a good day or a bad day? Why?\n2. **Channel Metrics Table**: For each connected ad channel (Meta, Google), show in a single table: spend, ROAS, CPA, conversions, conversion value -- with DoD and WoW % change columns.\n3. **Top Camp"]}, {"n": 3, "date": "Apr 08", "time": "03:30", "user": "brijpal.singh", "queries": 1, "topic": "You are running a scheduled automation for VOYLLA.\n\n## Analysis Task\nCheck my store's revenue for ye", "score": 5, "signals": [], "detail": [], "pos": 0, "neg": 0, "status": "idle", "avg_resp_len": 437, "q": ["You are running a scheduled automation for VOYLLA.\n\n## Analysis Task\nCheck my store's revenue for yesterday and compare it to the 7-day trailing average (excluding yesterday).\n\n**Alert criteria:** If yesterday's revenue was more than 20% below the 7-day average, this is an alert.\n\nIf the alert triggers:\n\n1. State the revenue drop clearly: \"Yesterday's revenue was $X, which is Y% below your 7-day average of $Z.\"\n2. **Root cause analysis**: Investigate what caused the drop by checking:\n   - Order "]}, {"n": 4, "date": "Apr 09", "time": "02:30", "user": "brijpal.singh", "queries": 1, "topic": "You are running a scheduled automation for VOYLLA.\n\n## Analysis Task\nProvide a daily marketing perfo", "score": 4, "signals": ["SN3"], "detail": [{"code": "SN3", "weight": -1, "reason": "Thread status = error"}], "pos": 0, "neg": 1, "status": "error", "avg_resp_len": 0, "q": ["You are running a scheduled automation for VOYLLA.\n\n## Analysis Task\nProvide a daily marketing performance pulse covering yesterday compared to the same day last week.\n\nStructure:\n\n1. **TL;DR** (2-3 sentences): Quick snapshot of yesterday's marketing performance. Was it a good day or a bad day? Why?\n2. **Channel Metrics Table**: For each connected ad channel (Meta, Google), show in a single table: spend, ROAS, CPA, conversions, conversion value -- with DoD and WoW % change columns.\n3. **Top Camp"]}, {"n": 5, "date": "Apr 09", "time": "03:30", "user": "brijpal.singh", "queries": 1, "topic": "You are running a scheduled automation for VOYLLA.\n\n## Analysis Task\nCheck my store's revenue for ye", "score": 4, "signals": ["SN3"], "detail": [{"code": "SN3", "weight": -1, "reason": "Thread status = error"}], "pos": 0, "neg": 1, "status": "error", "avg_resp_len": 0, "q": ["You are running a scheduled automation for VOYLLA.\n\n## Analysis Task\nCheck my store's revenue for yesterday and compare it to the 7-day trailing average (excluding yesterday).\n\n**Alert criteria:** If yesterday's revenue was more than 20% below the 7-day average, this is an alert.\n\nIf the alert triggers:\n\n1. State the revenue drop clearly: \"Yesterday's revenue was $X, which is Y% below your 7-day average of $Z.\"\n2. **Root cause analysis**: Investigate what caused the drop by checking:\n   - Order "]}, {"n": 6, "date": "Apr 10", "time": "02:30", "user": "brijpal.singh", "queries": 1, "topic": "You are running a scheduled automation for VOYLLA.\n\n## Analysis Task\nProvide a daily marketing perfo", "score": 7, "signals": ["SP1", "MP1"], "detail": [{"code": "SP1", "weight": 1, "reason": "Numeric finding + insight phrase (1702 chars)"}, {"code": "MP1", "weight": 1, "reason": "Structured response (4 bold-labels, 1 headers, 24 pipes)"}], "pos": 2, "neg": 0, "status": "idle", "avg_resp_len": 1702, "q": ["You are running a scheduled automation for VOYLLA.\n\n## Analysis Task\nProvide a daily marketing performance pulse covering yesterday compared to the same day last week.\n\nStructure:\n\n1. **TL;DR** (2-3 sentences): Quick snapshot of yesterday's marketing performance. Was it a good day or a bad day? Why?\n2. **Channel Metrics Table**: For each connected ad channel (Meta, Google), show in a single table: spend, ROAS, CPA, conversions, conversion value -- with DoD and WoW % change columns.\n3. **Top Camp"]}, {"n": 7, "date": "Apr 10", "time": "03:30", "user": "brijpal.singh", "queries": 1, "topic": "You are running a scheduled automation for VOYLLA.\n\n## Analysis Task\nCheck my store's revenue for ye", "score": 6, "signals": ["SP1"], "detail": [{"code": "SP1", "weight": 1, "reason": "Numeric finding + insight phrase (793 chars)"}], "pos": 1, "neg": 0, "status": "idle", "avg_resp_len": 793, "q": ["You are running a scheduled automation for VOYLLA.\n\n## Analysis Task\nCheck my store's revenue for yesterday and compare it to the 7-day trailing average (excluding yesterday).\n\n**Alert criteria:** If yesterday's revenue was more than 20% below the 7-day average, this is an alert.\n\nIf the alert triggers:\n\n1. State the revenue drop clearly: \"Yesterday's revenue was $X, which is Y% below your 7-day average of $Z.\"\n2. **Root cause analysis**: Investigate what caused the drop by checking:\n   - Order "]}, {"n": 8, "date": "Apr 11", "time": "02:30", "user": "brijpal.singh", "queries": 1, "topic": "You are running a scheduled automation for VOYLLA.\n\n## Analysis Task\nProvide a daily marketing perfo", "score": 7, "signals": ["SP1", "MP1"], "detail": [{"code": "SP1", "weight": 1, "reason": "Numeric finding + insight phrase (2542 chars)"}, {"code": "MP1", "weight": 1, "reason": "Structured response (7 bold-labels, 1 headers, 24 pipes)"}], "pos": 2, "neg": 0, "status": "idle", "avg_resp_len": 2542, "q": ["You are running a scheduled automation for VOYLLA.\n\n## Analysis Task\nProvide a daily marketing performance pulse covering yesterday compared to the same day last week.\n\nStructure:\n\n1. **TL;DR** (2-3 sentences): Quick snapshot of yesterday's marketing performance. Was it a good day or a bad day? Why?\n2. **Channel Metrics Table**: For each connected ad channel (Meta, Google), show in a single table: spend, ROAS, CPA, conversions, conversion value -- with DoD and WoW % change columns.\n3. **Top Camp"]}, {"n": 9, "date": "Apr 11", "time": "03:30", "user": "brijpal.singh", "queries": 1, "topic": "You are running a scheduled automation for VOYLLA.\n\n## Analysis Task\nCheck my store's revenue for ye", "score": 7, "signals": ["SP1", "MP1"], "detail": [{"code": "SP1", "weight": 1, "reason": "Numeric finding + structured (2 bold-labels, 3 headers, 2 pipes) (1416 chars)"}, {"code": "MP1", "weight": 1, "reason": "Structured response (2 bold-labels, 3 headers, 2 pipes)"}], "pos": 2, "neg": 0, "status": "idle", "avg_resp_len": 1416, "q": ["You are running a scheduled automation for VOYLLA.\n\n## Analysis Task\nCheck my store's revenue for yesterday and compare it to the 7-day trailing average (excluding yesterday).\n\n**Alert criteria:** If yesterday's revenue was more than 20% below the 7-day average, this is an alert.\n\nIf the alert triggers:\n\n1. State the revenue drop clearly: \"Yesterday's revenue was $X, which is Y% below your 7-day average of $Z.\"\n2. **Root cause analysis**: Investigate what caused the drop by checking:\n   - Order "]}, {"n": 10, "date": "Apr 12", "time": "02:30", "user": "brijpal.singh", "queries": 1, "topic": "You are running a scheduled automation for VOYLLA.\n\n## Analysis Task\nProvide a daily marketing perfo", "score": 7, "signals": ["SP1", "MP1"], "detail": [{"code": "SP1", "weight": 1, "reason": "Numeric finding + structured (6 bold-labels, 0 headers, 7 pipes) (5003 chars)"}, {"code": "MP1", "weight": 1, "reason": "Structured response (6 bold-labels, 0 headers, 7 pipes)"}], "pos": 2, "neg": 0, "status": "idle", "avg_resp_len": 8568, "q": ["You are running a scheduled automation for VOYLLA.\n\n## Analysis Task\nProvide a daily marketing performance pulse covering yesterday compared to the same day last week.\n\nStructure:\n\n1. **TL;DR** (2-3 sentences): Quick snapshot of yesterday's marketing performance. Was it a good day or a bad day? Why?\n2. **Channel Metrics Table**: For each connected ad channel (Meta, Google), show in a single table: spend, ROAS, CPA, conversions, conversion value -- with DoD and WoW % change columns.\n3. **Top Camp"]}, {"n": 11, "date": "Apr 12", "time": "03:30", "user": "brijpal.singh", "queries": 1, "topic": "You are running a scheduled automation for VOYLLA.\n\n## Analysis Task\nCheck my store's revenue for ye", "score": 7, "signals": ["SP1", "MP1"], "detail": [{"code": "SP1", "weight": 1, "reason": "Numeric finding + structured (3 bold-labels, 3 headers, 27 pipes) (1861 chars)"}, {"code": "MP1", "weight": 1, "reason": "Structured response (3 bold-labels, 3 headers, 27 pipes)"}], "pos": 2, "neg": 0, "status": "idle", "avg_resp_len": 1861, "q": ["You are running a scheduled automation for VOYLLA.\n\n## Analysis Task\nCheck my store's revenue for yesterday and compare it to the 7-day trailing average (excluding yesterday).\n\n**Alert criteria:** If yesterday's revenue was more than 20% below the 7-day average, this is an alert.\n\nIf the alert triggers:\n\n1. State the revenue drop clearly: \"Yesterday's revenue was $X, which is Y% below your 7-day average of $Z.\"\n2. **Root cause analysis**: Investigate what caused the drop by checking:\n   - Order "]}, {"n": 12, "date": "Apr 13", "time": "02:30", "user": "brijpal.singh", "queries": 1, "topic": "You are running a scheduled automation for VOYLLA.\n\n## Analysis Task\nProvide a daily marketing perfo", "score": 7, "signals": ["SP1", "MP1"], "detail": [{"code": "SP1", "weight": 1, "reason": "Numeric finding + insight phrase (2539 chars)"}, {"code": "MP1", "weight": 1, "reason": "Structured response (9 bold-labels, 1 headers, 66 pipes)"}], "pos": 2, "neg": 0, "status": "idle", "avg_resp_len": 2539, "q": ["You are running a scheduled automation for VOYLLA.\n\n## Analysis Task\nProvide a daily marketing performance pulse covering yesterday compared to the same day last week.\n\nStructure:\n\n1. **TL;DR** (2-3 sentences): Quick snapshot of yesterday's marketing performance. Was it a good day or a bad day? Why?\n2. **Channel Metrics Table**: For each connected ad channel (Meta, Google), show in a single table: spend, ROAS, CPA, conversions, conversion value -- with DoD and WoW % change columns.\n3. **Top Camp"]}, {"n": 13, "date": "Apr 13", "time": "03:30", "user": "brijpal.singh", "queries": 1, "topic": "You are running a scheduled automation for VOYLLA.\n\n## Analysis Task\nAnalyze my store's performance ", "score": 7, "signals": ["SP1", "MP1"], "detail": [{"code": "SP1", "weight": 1, "reason": "Numeric finding + insight phrase (2933 chars)"}, {"code": "MP1", "weight": 1, "reason": "Structured response (4 bold-labels, 1 headers, 0 pipes)"}], "pos": 2, "neg": 0, "status": "idle", "avg_resp_len": 2933, "q": ["You are running a scheduled automation for VOYLLA.\n\n## Analysis Task\nAnalyze my store's performance for the last 7 days compared to the previous 7 days.\n\nInclude:\n\n1. **Revenue & Orders**: Total revenue, order count, AOV -- with absolute values and % change. Show daily revenue as a line chart.\n2. **Ad Performance** (if ads connected): Total ad spend, blended ROAS, CPA by channel (Meta, Google). Compare period-over-period. Flag any channel with ROAS below 2x.\n3. **Customer Acquisition**: New vs r"]}, {"n": 14, "date": "Apr 13", "time": "03:30", "user": "brijpal.singh", "queries": 1, "topic": "You are running a scheduled automation for VOYLLA.\n\n## Analysis Task\nCheck my store's revenue for ye", "score": 5, "signals": [], "detail": [], "pos": 0, "neg": 0, "status": "idle", "avg_resp_len": 250, "q": ["You are running a scheduled automation for VOYLLA.\n\n## Analysis Task\nCheck my store's revenue for yesterday and compare it to the 7-day trailing average (excluding yesterday).\n\n**Alert criteria:** If yesterday's revenue was more than 20% below the 7-day average, this is an alert.\n\nIf the alert triggers:\n\n1. State the revenue drop clearly: \"Yesterday's revenue was $X, which is Y% below your 7-day average of $Z.\"\n2. **Root cause analysis**: Investigate what caused the drop by checking:\n   - Order "]}, {"n": 15, "date": "Apr 14", "time": "02:30", "user": "brijpal.singh", "queries": 1, "topic": "You are running a scheduled automation for VOYLLA.\n\n## Analysis Task\nProvide a daily marketing perfo", "score": 7, "signals": ["SP1", "MP1"], "detail": [{"code": "SP1", "weight": 1, "reason": "Numeric finding + insight phrase (3077 chars)"}, {"code": "MP1", "weight": 1, "reason": "Structured response (8 bold-labels, 1 headers, 67 pipes)"}], "pos": 2, "neg": 0, "status": "idle", "avg_resp_len": 3077, "q": ["You are running a scheduled automation for VOYLLA.\n\n## Analysis Task\nProvide a daily marketing performance pulse covering yesterday compared to the same day last week.\n\nStructure:\n\n1. **TL;DR** (2-3 sentences): Quick snapshot of yesterday's marketing performance. Was it a good day or a bad day? Why?\n2. **Channel Metrics Table**: For each connected ad channel (Meta, Google), show in a single table: spend, ROAS, CPA, conversions, conversion value -- with DoD and WoW % change columns.\n3. **Top Camp"]}, {"n": 16, "date": "Apr 14", "time": "03:30", "user": "brijpal.singh", "queries": 1, "topic": "You are running a scheduled automation for VOYLLA.\n\n## Analysis Task\nCheck my store's revenue for ye", "score": 6, "signals": ["MP1"], "detail": [{"code": "MP1", "weight": 1, "reason": "Structured response (3 bold-labels, 0 headers, 0 pipes)"}], "pos": 1, "neg": 0, "status": "idle", "avg_resp_len": 517, "q": ["You are running a scheduled automation for VOYLLA.\n\n## Analysis Task\nCheck my store's revenue for yesterday and compare it to the 7-day trailing average (excluding yesterday).\n\n**Alert criteria:** If yesterday's revenue was more than 20% below the 7-day average, this is an alert.\n\nIf the alert triggers:\n\n1. State the revenue drop clearly: \"Yesterday's revenue was $X, which is Y% below your 7-day average of $Z.\"\n2. **Root cause analysis**: Investigate what caused the drop by checking:\n   - Order "]}, {"n": 17, "date": "Apr 15", "time": "02:30", "user": "brijpal.singh", "queries": 1, "topic": "You are running a scheduled automation for VOYLLA.\n\n## Analysis Task\nProvide a daily marketing perfo", "score": 7, "signals": ["SP1", "MP1"], "detail": [{"code": "SP1", "weight": 1, "reason": "Numeric finding + insight phrase (3466 chars)"}, {"code": "MP1", "weight": 1, "reason": "Structured response (9 bold-labels, 4 headers, 105 pipes)"}], "pos": 2, "neg": 0, "status": "idle", "avg_resp_len": 3466, "q": ["You are running a scheduled automation for VOYLLA.\n\n## Analysis Task\nProvide a daily marketing performance pulse covering yesterday compared to the same day last week.\n\nStructure:\n\n1. **TL;DR** (2-3 sentences): Quick snapshot of yesterday's marketing performance. Was it a good day or a bad day? Why?\n2. **Channel Metrics Table**: For each connected ad channel (Meta, Google), show in a single table: spend, ROAS, CPA, conversions, conversion value -- with DoD and WoW % change columns.\n3. **Top Camp"]}, {"n": 18, "date": "Apr 15", "time": "03:30", "user": "brijpal.singh", "queries": 1, "topic": "You are running a scheduled automation for VOYLLA.\n\n## Analysis Task\nCheck my store's revenue for ye", "score": 5, "signals": [], "detail": [], "pos": 0, "neg": 0, "status": "idle", "avg_resp_len": 215, "q": ["You are running a scheduled automation for VOYLLA.\n\n## Analysis Task\nCheck my store's revenue for yesterday and compare it to the 7-day trailing average (excluding yesterday).\n\n**Alert criteria:** If yesterday's revenue was more than 20% below the 7-day average, this is an alert.\n\nIf the alert triggers:\n\n1. State the revenue drop clearly: \"Yesterday's revenue was $X, which is Y% below your 7-day average of $Z.\"\n2. **Root cause analysis**: Investigate what caused the drop by checking:\n   - Order "]}, {"n": 19, "date": "Apr 16", "time": "02:30", "user": "brijpal.singh", "queries": 1, "topic": "You are running a scheduled automation for VOYLLA.\n\n## Analysis Task\nProvide a daily marketing perfo", "score": 7, "signals": ["SP1", "MP1"], "detail": [{"code": "SP1", "weight": 1, "reason": "Numeric finding + insight phrase (1782 chars)"}, {"code": "MP1", "weight": 1, "reason": "Structured response (13 bold-labels, 1 headers, 24 pipes)"}], "pos": 2, "neg": 0, "status": "idle", "avg_resp_len": 1782, "q": ["You are running a scheduled automation for VOYLLA.\n\n## Analysis Task\nProvide a daily marketing performance pulse covering yesterday compared to the same day last week.\n\nStructure:\n\n1. **TL;DR** (2-3 sentences): Quick snapshot of yesterday's marketing performance. Was it a good day or a bad day? Why?\n2. **Channel Metrics Table**: For each connected ad channel (Meta, Google), show in a single table: spend, ROAS, CPA, conversions, conversion value -- with DoD and WoW % change columns.\n3. **Top Camp"]}, {"n": 20, "date": "Apr 16", "time": "03:30", "user": "brijpal.singh", "queries": 1, "topic": "You are running a scheduled automation for VOYLLA.\n\n## Analysis Task\nCheck my store's revenue for ye", "score": 5, "signals": [], "detail": [], "pos": 0, "neg": 0, "status": "idle", "avg_resp_len": 204, "q": ["You are running a scheduled automation for VOYLLA.\n\n## Analysis Task\nCheck my store's revenue for yesterday and compare it to the 7-day trailing average (excluding yesterday).\n\n**Alert criteria:** If yesterday's revenue was more than 20% below the 7-day average, this is an alert.\n\nIf the alert triggers:\n\n1. State the revenue drop clearly: \"Yesterday's revenue was $X, which is Y% below your 7-day average of $Z.\"\n2. **Root cause analysis**: Investigate what caused the drop by checking:\n   - Order "]}, {"n": 21, "date": "Apr 17", "time": "02:30", "user": "brijpal.singh", "queries": 1, "topic": "You are running a scheduled automation for VOYLLA.\n\n## Analysis Task\nProvide a daily marketing perfo", "score": 7, "signals": ["SP1", "MP1"], "detail": [{"code": "SP1", "weight": 1, "reason": "Numeric finding + structured (2 bold-labels, 1 headers, 65 pipes) (2033 chars)"}, {"code": "MP1", "weight": 1, "reason": "Structured response (2 bold-labels, 1 headers, 65 pipes)"}], "pos": 2, "neg": 0, "status": "idle", "avg_resp_len": 2033, "q": ["You are running a scheduled automation for VOYLLA.\n\n## Analysis Task\nProvide a daily marketing performance pulse covering yesterday compared to the same day last week.\n\nStructure:\n\n1. **TL;DR** (2-3 sentences): Quick snapshot of yesterday's marketing performance. Was it a good day or a bad day? Why?\n2. **Channel Metrics Table**: For each connected ad channel (Meta, Google), show in a single table: spend, ROAS, CPA, conversions, conversion value -- with DoD and WoW % change columns.\n3. **Top Camp"]}, {"n": 22, "date": "Apr 17", "time": "03:30", "user": "brijpal.singh", "queries": 1, "topic": "You are running a scheduled automation for VOYLLA.\n\n## Analysis Task\nCheck my store's revenue for ye", "score": 7, "signals": ["SP1", "MP1"], "detail": [{"code": "SP1", "weight": 1, "reason": "Numeric finding + insight phrase (1573 chars)"}, {"code": "MP1", "weight": 1, "reason": "Structured response (2 bold-labels, 1 headers, 0 pipes)"}], "pos": 2, "neg": 0, "status": "idle", "avg_resp_len": 1573, "q": ["You are running a scheduled automation for VOYLLA.\n\n## Analysis Task\nCheck my store's revenue for yesterday and compare it to the 7-day trailing average (excluding yesterday).\n\n**Alert criteria:** If yesterday's revenue was more than 20% below the 7-day average, this is an alert.\n\nIf the alert triggers:\n\n1. State the revenue drop clearly: \"Yesterday's revenue was $X, which is Y% below your 7-day average of $Z.\"\n2. **Root cause analysis**: Investigate what caused the drop by checking:\n   - Order "]}, {"n": 23, "date": "Apr 18", "time": "02:30", "user": "brijpal.singh", "queries": 1, "topic": "You are running a scheduled automation for VOYLLA.\n\n## Analysis Task\nProvide a daily marketing perfo", "score": 7, "signals": ["SP1", "MP1"], "detail": [{"code": "SP1", "weight": 1, "reason": "Numeric finding + insight phrase (1346 chars)"}, {"code": "MP1", "weight": 1, "reason": "Structured response (3 bold-labels, 1 headers, 0 pipes)"}], "pos": 2, "neg": 0, "status": "idle", "avg_resp_len": 1346, "q": ["You are running a scheduled automation for VOYLLA.\n\n## Analysis Task\nProvide a daily marketing performance pulse covering yesterday compared to the same day last week.\n\nStructure:\n\n1. **TL;DR** (2-3 sentences): Quick snapshot of yesterday's marketing performance. Was it a good day or a bad day? Why?\n2. **Channel Metrics Table**: For each connected ad channel (Meta, Google), show in a single table: spend, ROAS, CPA, conversions, conversion value -- with DoD and WoW % change columns.\n3. **Top Camp"]}, {"n": 24, "date": "Apr 19", "time": "02:30", "user": "brijpal.singh", "queries": 1, "topic": "You are running a scheduled automation for VOYLLA.\n\n## Analysis Task\nProvide a daily marketing perfo", "score": 7, "signals": ["SP1", "MP1"], "detail": [{"code": "SP1", "weight": 1, "reason": "Numeric finding + structured (11 bold-labels, 1 headers, 61 pipes) (3541 chars)"}, {"code": "MP1", "weight": 1, "reason": "Structured response (11 bold-labels, 1 headers, 61 pipes)"}], "pos": 2, "neg": 0, "status": "idle", "avg_resp_len": 3541, "q": ["You are running a scheduled automation for VOYLLA.\n\n## Analysis Task\nProvide a daily marketing performance pulse covering yesterday compared to the same day last week.\n\nStructure:\n\n1. **TL;DR** (2-3 sentences): Quick snapshot of yesterday's marketing performance. Was it a good day or a bad day? Why?\n2. **Channel Metrics Table**: For each connected ad channel (Meta, Google), show in a single table: spend, ROAS, CPA, conversions, conversion value -- with DoD and WoW % change columns.\n3. **Top Camp"]}, {"n": 25, "date": "Apr 19", "time": "03:30", "user": "brijpal.singh", "queries": 1, "topic": "You are running a scheduled automation for VOYLLA.\n\n## Analysis Task\nCheck my store's revenue for ye", "score": 5, "signals": [], "detail": [], "pos": 0, "neg": 0, "status": "idle", "avg_resp_len": 176, "q": ["You are running a scheduled automation for VOYLLA.\n\n## Analysis Task\nCheck my store's revenue for yesterday and compare it to the 7-day trailing average (excluding yesterday).\n\n**Alert criteria:** If yesterday's revenue was more than 20% below the 7-day average, this is an alert.\n\nIf the alert triggers:\n\n1. State the revenue drop clearly: \"Yesterday's revenue was $X, which is Y% below your 7-day average of $Z.\"\n2. **Root cause analysis**: Investigate what caused the drop by checking:\n   - Order "]}, {"n": 26, "date": "Apr 20", "time": "02:30", "user": "brijpal.singh", "queries": 1, "topic": "You are running a scheduled automation for VOYLLA.\n\n## Analysis Task\nProvide a daily marketing perfo", "score": 7, "signals": ["SP1", "MP1"], "detail": [{"code": "SP1", "weight": 1, "reason": "Numeric finding + insight phrase (2956 chars)"}, {"code": "MP1", "weight": 1, "reason": "Structured response (9 bold-labels, 1 headers, 30 pipes)"}], "pos": 2, "neg": 0, "status": "idle", "avg_resp_len": 2956, "q": ["You are running a scheduled automation for VOYLLA.\n\n## Analysis Task\nProvide a daily marketing performance pulse covering yesterday compared to the same day last week.\n\nStructure:\n\n1. **TL;DR** (2-3 sentences): Quick snapshot of yesterday's marketing performance. Was it a good day or a bad day? Why?\n2. **Channel Metrics Table**: For each connected ad channel (Meta, Google), show in a single table: spend, ROAS, CPA, conversions, conversion value -- with DoD and WoW % change columns.\n3. **Top Camp"]}, {"n": 27, "date": "Apr 20", "time": "03:30", "user": "brijpal.singh", "queries": 1, "topic": "You are running a scheduled automation for VOYLLA.\n\n## Analysis Task\nCheck my store's revenue for ye", "score": 5, "signals": [], "detail": [], "pos": 0, "neg": 0, "status": "idle", "avg_resp_len": 412, "q": ["You are running a scheduled automation for VOYLLA.\n\n## Analysis Task\nCheck my store's revenue for yesterday and compare it to the 7-day trailing average (excluding yesterday).\n\n**Alert criteria:** If yesterday's revenue was more than 20% below the 7-day average, this is an alert.\n\nIf the alert triggers:\n\n1. State the revenue drop clearly: \"Yesterday's revenue was $X, which is Y% below your 7-day average of $Z.\"\n2. **Root cause analysis**: Investigate what caused the drop by checking:\n   - Order "]}, {"n": 28, "date": "Apr 20", "time": "03:30", "user": "brijpal.singh", "queries": 1, "topic": "You are running a scheduled automation for VOYLLA.\n\n## Analysis Task\nAnalyze my store's performance ", "score": 7, "signals": ["SP1", "MP1"], "detail": [{"code": "SP1", "weight": 1, "reason": "Numeric finding + insight phrase (1912 chars)"}, {"code": "MP1", "weight": 1, "reason": "Structured response (2 bold-labels, 6 headers, 25 pipes)"}], "pos": 2, "neg": 0, "status": "idle", "avg_resp_len": 1912, "q": ["You are running a scheduled automation for VOYLLA.\n\n## Analysis Task\nAnalyze my store's performance for the last 7 days compared to the previous 7 days.\n\nInclude:\n\n1. **Revenue & Orders**: Total revenue, order count, AOV -- with absolute values and % change. Show daily revenue as a line chart.\n2. **Ad Performance** (if ads connected): Total ad spend, blended ROAS, CPA by channel (Meta, Google). Compare period-over-period. Flag any channel with ROAS below 2x.\n3. **Customer Acquisition**: New vs r"]}, {"n": 29, "date": "Apr 21", "time": "02:30", "user": "brijpal.singh", "queries": 1, "topic": "You are running a scheduled automation for VOYLLA.\n\n## Analysis Task\nProvide a daily marketing perfo", "score": 7, "signals": ["SP1", "MP1"], "detail": [{"code": "SP1", "weight": 1, "reason": "Numeric finding + insight phrase (2454 chars)"}, {"code": "MP1", "weight": 1, "reason": "Structured response (5 bold-labels, 1 headers, 30 pipes)"}], "pos": 2, "neg": 0, "status": "idle", "avg_resp_len": 2454, "q": ["You are running a scheduled automation for VOYLLA.\n\n## Analysis Task\nProvide a daily marketing performance pulse covering yesterday compared to the same day last week.\n\nStructure:\n\n1. **TL;DR** (2-3 sentences): Quick snapshot of yesterday's marketing performance. Was it a good day or a bad day? Why?\n2. **Channel Metrics Table**: For each connected ad channel (Meta, Google), show in a single table: spend, ROAS, CPA, conversions, conversion value -- with DoD and WoW % change columns.\n3. **Top Camp"]}, {"n": 30, "date": "Apr 21", "time": "03:30", "user": "brijpal.singh", "queries": 1, "topic": "You are running a scheduled automation for VOYLLA.\n\n## Analysis Task\nCheck my store's revenue for ye", "score": 7, "signals": ["SP1", "MP1"], "detail": [{"code": "SP1", "weight": 1, "reason": "Numeric finding + insight phrase (2699 chars)"}, {"code": "MP1", "weight": 1, "reason": "Structured response (1 bold-labels, 4 headers, 46 pipes)"}], "pos": 2, "neg": 0, "status": "idle", "avg_resp_len": 2699, "q": ["You are running a scheduled automation for VOYLLA.\n\n## Analysis Task\nCheck my store's revenue for yesterday and compare it to the 7-day trailing average (excluding yesterday).\n\n**Alert criteria:** If yesterday's revenue was more than 20% below the 7-day average, this is an alert.\n\nIf the alert triggers:\n\n1. State the revenue drop clearly: \"Yesterday's revenue was $X, which is Y% below your 7-day average of $Z.\"\n2. **Root cause analysis**: Investigate what caused the drop by checking:\n   - Order "]}, {"n": 31, "date": "Apr 22", "time": "02:30", "user": "brijpal.singh", "queries": 1, "topic": "You are running a scheduled automation for VOYLLA.\n\n## Analysis Task\nProvide a daily marketing perfo", "score": 7, "signals": ["SP1", "MP1"], "detail": [{"code": "SP1", "weight": 1, "reason": "Numeric finding + insight phrase (3555 chars)"}, {"code": "MP1", "weight": 1, "reason": "Structured response (8 bold-labels, 1 headers, 4 pipes)"}], "pos": 2, "neg": 0, "status": "idle", "avg_resp_len": 3555, "q": ["You are running a scheduled automation for VOYLLA.\n\n## Analysis Task\nProvide a daily marketing performance pulse covering yesterday compared to the same day last week.\n\nStructure:\n\n1. **TL;DR** (2-3 sentences): Quick snapshot of yesterday's marketing performance. Was it a good day or a bad day? Why?\n2. **Channel Metrics Table**: For each connected ad channel (Meta, Google), show in a single table: spend, ROAS, CPA, conversions, conversion value -- with DoD and WoW % change columns.\n3. **Top Camp"]}, {"n": 32, "date": "Apr 22", "time": "03:30", "user": "brijpal.singh", "queries": 1, "topic": "You are running a scheduled automation for VOYLLA.\n\n## Analysis Task\nCheck my store's revenue for ye", "score": 7, "signals": ["SP1", "MP1"], "detail": [{"code": "SP1", "weight": 1, "reason": "Numeric finding + insight phrase (2702 chars)"}, {"code": "MP1", "weight": 1, "reason": "Structured response (5 bold-labels, 4 headers, 21 pipes)"}], "pos": 2, "neg": 0, "status": "idle", "avg_resp_len": 2702, "q": ["You are running a scheduled automation for VOYLLA.\n\n## Analysis Task\nCheck my store's revenue for yesterday and compare it to the 7-day trailing average (excluding yesterday).\n\n**Alert criteria:** If yesterday's revenue was more than 20% below the 7-day average, this is an alert.\n\nIf the alert triggers:\n\n1. State the revenue drop clearly: \"Yesterday's revenue was $X, which is Y% below your 7-day average of $Z.\"\n2. **Root cause analysis**: Investigate what caused the drop by checking:\n   - Order "]}, {"n": 33, "date": "Apr 23", "time": "02:30", "user": "brijpal.singh", "queries": 1, "topic": "You are running a scheduled automation for VOYLLA.\n\n## Analysis Task\nProvide a daily marketing perfo", "score": 7, "signals": ["SP1", "MP1"], "detail": [{"code": "SP1", "weight": 1, "reason": "Numeric finding + insight phrase (1279 chars)"}, {"code": "MP1", "weight": 1, "reason": "Structured response (2 bold-labels, 1 headers, 24 pipes)"}], "pos": 2, "neg": 0, "status": "idle", "avg_resp_len": 1279, "q": ["You are running a scheduled automation for VOYLLA.\n\n## Analysis Task\nProvide a daily marketing performance pulse covering yesterday compared to the same day last week.\n\nStructure:\n\n1. **TL;DR** (2-3 sentences): Quick snapshot of yesterday's marketing performance. Was it a good day or a bad day? Why?\n2. **Channel Metrics Table**: For each connected ad channel (Meta, Google), show in a single table: spend, ROAS, CPA, conversions, conversion value -- with DoD and WoW % change columns.\n3. **Top Camp"]}, {"n": 34, "date": "Apr 23", "time": "03:30", "user": "brijpal.singh", "queries": 1, "topic": "You are running a scheduled automation for VOYLLA.\n\n## Analysis Task\nCheck my store's revenue for ye", "score": 5, "signals": [], "detail": [], "pos": 0, "neg": 0, "status": "idle", "avg_resp_len": 304, "q": ["You are running a scheduled automation for VOYLLA.\n\n## Analysis Task\nCheck my store's revenue for yesterday and compare it to the 7-day trailing average (excluding yesterday).\n\n**Alert criteria:** If yesterday's revenue was more than 20% below the 7-day average, this is an alert.\n\nIf the alert triggers:\n\n1. State the revenue drop clearly: \"Yesterday's revenue was $X, which is Y% below your 7-day average of $Z.\"\n2. **Root cause analysis**: Investigate what caused the drop by checking:\n   - Order "]}, {"n": 35, "date": "Apr 24", "time": "02:30", "user": "brijpal.singh", "queries": 1, "topic": "You are running a scheduled automation for VOYLLA.\n\n## Analysis Task\nProvide a daily marketing perfo", "score": 7, "signals": ["SP1", "MP1"], "detail": [{"code": "SP1", "weight": 1, "reason": "Numeric finding + insight phrase (4375 chars)"}, {"code": "MP1", "weight": 1, "reason": "Structured response (16 bold-labels, 1 headers, 88 pipes)"}], "pos": 2, "neg": 0, "status": "idle", "avg_resp_len": 4375, "q": ["You are running a scheduled automation for VOYLLA.\n\n## Analysis Task\nProvide a daily marketing performance pulse covering yesterday compared to the same day last week.\n\nStructure:\n\n1. **TL;DR** (2-3 sentences): Quick snapshot of yesterday's marketing performance. Was it a good day or a bad day? Why?\n2. **Channel Metrics Table**: For each connected ad channel (Meta, Google), show in a single table: spend, ROAS, CPA, conversions, conversion value -- with DoD and WoW % change columns.\n3. **Top Camp"]}, {"n": 36, "date": "Apr 24", "time": "03:30", "user": "brijpal.singh", "queries": 1, "topic": "You are running a scheduled automation for VOYLLA.\n\n## Analysis Task\nCheck my store's revenue for ye", "score": 5, "signals": [], "detail": [], "pos": 0, "neg": 0, "status": "idle", "avg_resp_len": 284, "q": ["You are running a scheduled automation for VOYLLA.\n\n## Analysis Task\nCheck my store's revenue for yesterday and compare it to the 7-day trailing average (excluding yesterday).\n\n**Alert criteria:** If yesterday's revenue was more than 20% below the 7-day average, this is an alert.\n\nIf the alert triggers:\n\n1. State the revenue drop clearly: \"Yesterday's revenue was $X, which is Y% below your 7-day average of $Z.\"\n2. **Root cause analysis**: Investigate what caused the drop by checking:\n   - Order "]}, {"n": 37, "date": "Apr 25", "time": "02:30", "user": "brijpal.singh", "queries": 1, "topic": "You are running a scheduled automation for VOYLLA.\n\n## Analysis Task\nProvide a daily marketing perfo", "score": 7, "signals": ["SP1", "MP1"], "detail": [{"code": "SP1", "weight": 1, "reason": "Numeric finding + insight phrase (5003 chars)"}, {"code": "MP1", "weight": 1, "reason": "Structured response (10 bold-labels, 8 headers, 20 pipes)"}], "pos": 2, "neg": 0, "status": "idle", "avg_resp_len": 8335, "q": ["You are running a scheduled automation for VOYLLA.\n\n## Analysis Task\nProvide a daily marketing performance pulse covering yesterday compared to the same day last week.\n\nStructure:\n\n1. **TL;DR** (2-3 sentences): Quick snapshot of yesterday's marketing performance. Was it a good day or a bad day? Why?\n2. **Channel Metrics Table**: For each connected ad channel (Meta, Google), show in a single table: spend, ROAS, CPA, conversions, conversion value -- with DoD and WoW % change columns.\n3. **Top Camp"]}, {"n": 38, "date": "Apr 25", "time": "03:30", "user": "brijpal.singh", "queries": 1, "topic": "You are running a scheduled automation for VOYLLA.\n\n## Analysis Task\nCheck my store's revenue for ye", "score": 5, "signals": [], "detail": [], "pos": 0, "neg": 0, "status": "idle", "avg_resp_len": 231, "q": ["You are running a scheduled automation for VOYLLA.\n\n## Analysis Task\nCheck my store's revenue for yesterday and compare it to the 7-day trailing average (excluding yesterday).\n\n**Alert criteria:** If yesterday's revenue was more than 20% below the 7-day average, this is an alert.\n\nIf the alert triggers:\n\n1. State the revenue drop clearly: \"Yesterday's revenue was $X, which is Y% below your 7-day average of $Z.\"\n2. **Root cause analysis**: Investigate what caused the drop by checking:\n   - Order "]}, {"n": 39, "date": "Apr 26", "time": "02:30", "user": "brijpal.singh", "queries": 1, "topic": "You are running a scheduled automation for VOYLLA.\n\n## Analysis Task\nProvide a daily marketing perfo", "score": 7, "signals": ["SP1", "MP1"], "detail": [{"code": "SP1", "weight": 1, "reason": "Numeric finding + structured (5 bold-labels, 0 headers, 6 pipes) (5003 chars)"}, {"code": "MP1", "weight": 1, "reason": "Structured response (5 bold-labels, 0 headers, 6 pipes)"}], "pos": 2, "neg": 0, "status": "idle", "avg_resp_len": 11568, "q": ["You are running a scheduled automation for VOYLLA.\n\n## Analysis Task\nProvide a daily marketing performance pulse covering yesterday compared to the same day last week.\n\nStructure:\n\n1. **TL;DR** (2-3 sentences): Quick snapshot of yesterday's marketing performance. Was it a good day or a bad day? Why?\n2. **Channel Metrics Table**: For each connected ad channel (Meta, Google), show in a single table: spend, ROAS, CPA, conversions, conversion value -- with DoD and WoW % change columns.\n3. **Top Camp"]}];
+const tbody = document.getElementById('threadBody');
+threads.forEach(t => {
+  const tr = document.createElement('tr');
+  tr.className = 'row';
+  const sigHtml = t.signals.map(sg => {
+    const pos = ['SP1','SP2','SP3','MP1','MP2','MP3','MP4'].some(p => sg.startsWith(p));
+    return '<span class="signal-chip ' + (pos?'sig-pos':'sig-neg') + '">' + sg + '</span>';
+  }).join('');
+  tr.innerHTML = `
+    <td><span class="caret">▶</span></td>
+    <td class="mono muted">${t.n}</td>
+    <td>${t.date} <span class="micro muted">${t.time}</span></td>
+    <td class="small"><span class="badge">${t.user.substring(0,18)}</span></td>
+    <td class="num mono">${t.queries}</td>
+    <td class="small">${t.topic.replace(/</g,'&lt;')} ${t.status==='error'?'<span class="badge err">ERROR</span>':t.status==='interrupted'?'<span class="badge warn">INTR</span>':t.status==='busy'?'<span class="badge warn">BUSY</span>':''}</td>
+    <td class="num"><span class="score-pill s${t.score}">${t.score}</span></td>
+    <td>${sigHtml || '<span class="muted micro">—</span>'}</td>
+  `;
+  tbody.appendChild(tr);
+  const dr = document.createElement('tr');
+  dr.className = 'detail-row hidden';
+  const reasons = t.detail.map(d => `<span><span class="signal-chip ${d.weight>0?'sig-pos':'sig-neg'}">${d.code} ${d.weight>0?'+':''}${d.weight}</span> ${d.reason.replace(/</g,'&lt;')}</span>`).join('');
+  dr.innerHTML = `
+    <td colspan="8">
+      ${t.q.map(q => '<div class="q">'+q.replace(/</g,'&lt;')+'</div>').join('')}
+      ${reasons ? '<div class="signal-reason"><strong style="color:#fbbf24">Why these signals fired:</strong><br>' + reasons + '</div>' : ''}
+      <div class="signal-reason"><strong>Score calc:</strong> 5 (baseline) + ${t.pos} (positives) − ${t.neg} (negatives) = ${t.score} ${t.avg_resp_len?' · avg response length ' + t.avg_resp_len + ' chars':''}</div>
+    </td>`;
+  tbody.appendChild(dr);
+  tr.addEventListener('click', () => { tr.classList.toggle('expanded'); dr.classList.toggle('hidden'); });
+});
+
+Chart.defaults.color = '#8b93a7';
+Chart.defaults.font.family = '-apple-system,BlinkMacSystemFont,"Inter",sans-serif';
+Chart.defaults.font.size = 11;
+Chart.defaults.borderColor = '#1a1f2b';
+const scoreColor = s => s>=8?'#34d399':s>=6?'#60a5fa':s>=4?'#fb923c':'#f87171';
+
+new Chart(document.getElementById('trendChart'), {
+  type:'line',
+  data:{ labels: threads.map(t => `#${t.n} ${t.date}`),
+    datasets:[{ label:'Score', data: threads.map(t=>t.score),
+      borderColor:'#fb923c', borderWidth:2.5, tension:0.35,
+      pointRadius:5, pointBackgroundColor: threads.map(t=>scoreColor(t.score)),
+      pointBorderColor:'#0b0d12', pointBorderWidth:2, fill:true,
+      backgroundColor:'rgba(251,146,60,0.12)' }]
+  },
+  options:{ responsive:true, maintainAspectRatio:false,
+    scales:{ y:{min:0, max:10, ticks:{stepSize:2}, grid:{color:'#1a1f2b'}}, x:{grid:{display:false}} },
+    plugins:{ legend:{display:false},
+      tooltip:{ backgroundColor:'#1a1f2b', padding:10,
+        callbacks:{ afterLabel:(ctx)=>{ const t=threads[ctx.dataIndex]; return t.user+' · '+t.queries+'q · '+t.signals.join(','); } } } }
+  }
+});
+
+new Chart(document.getElementById('npsChart'), {
+  type:'doughnut',
+  data:{ labels:['Promoters (8-10)','Passives (6-7)','Detractors (0-5)'],
+    datasets:[{ data:[0,28,11],
+      backgroundColor:['#34d399','#60a5fa','#f87171'], borderColor:'#0b0d12', borderWidth:3 }] },
+  options:{ responsive:true, maintainAspectRatio:false, cutout:'68%',
+    plugins:{ legend:{position:'bottom',labels:{padding:10,font:{size:11},boxWidth:10,boxHeight:10}},
+      tooltip:{backgroundColor:'#1a1f2b',padding:10,
+        callbacks:{label:ctx=>`${ctx.label}: ${ctx.parsed} queries (${(39 ? (ctx.parsed/39*100).toFixed(0) : 0)}%)`} } }
+  },
+  plugins:[{ id:'center', afterDraw(chart) {
+    const {ctx,chartArea:{width,height,top,left}} = chart;
+    ctx.save();
+    ctx.fillStyle = '#f87171';
+    ctx.font = 'bold 28px -apple-system'; ctx.textAlign = 'center';
+    ctx.fillText('-28', left+width/2, top+height/2-2);
+    ctx.fillStyle = '#8b93a7'; ctx.font = '10px -apple-system';
+    ctx.fillText('NPS', left+width/2, top+height/2+16);
+    ctx.restore();
+  } }]
+});
+</script>
+</div></body></html>

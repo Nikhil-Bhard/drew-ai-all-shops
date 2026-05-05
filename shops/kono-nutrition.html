@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>KONO Nutrition — Drew AI Analysis</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { background: #0b0d12; color: #e7ebf3; font-family: -apple-system, BlinkMacSystemFont, "Inter", "SF Pro Display", "Segoe UI", sans-serif; font-size: 14px; line-height: 1.5; -webkit-font-smoothing: antialiased; }
+.wrap { max-width: 1500px; margin: 0 auto; padding: 28px 32px 80px; }
+h1 { font-size: 24px; font-weight: 600; letter-spacing: -0.01em; }
+h2 { font-size: 16px; font-weight: 600; margin-bottom: 14px; color: #f3f5fa; }
+h3 { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: #8b93a7; margin-bottom: 10px; }
+a { color: #5fb8ff; text-decoration: none; }
+a:hover { text-decoration: underline; }
+.muted { color: #8b93a7; }
+.small { font-size: 12px; }
+.micro { font-size: 11px; }
+.mono { font-family: ui-monospace, "SF Mono", Menlo, monospace; }
+.card { background: #11151e; border: 1px solid #1a1f2b; border-radius: 12px; padding: 20px; margin-bottom: 14px; }
+.card.caveat { background: rgba(234,179,8,0.04); border-color: rgba(234,179,8,0.22); }
+.header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 22px; padding-bottom: 18px; border-bottom: 1px solid #1a1f2b; gap: 20px; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th { text-align: left; padding: 10px 12px; color: #8b93a7; font-weight: 500; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; border-bottom: 1px solid #1a1f2b; cursor: pointer; user-select: none; position: relative; }
+th:hover { color: #e7ebf3; }
+td { padding: 11px 12px; border-bottom: 1px solid #151a24; vertical-align: top; }
+tr.row:hover { background: #161b26; cursor: pointer; }
+td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.score-pill { display: inline-flex; align-items: center; justify-content: center; min-width: 38px; padding: 3px 10px; border-radius: 8px; font-weight: 600; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.s10,.s9,.s8 { background: rgba(52,211,153,0.15); color: #34d399; }
+.s7,.s6 { background: rgba(96,165,250,0.15); color: #60a5fa; }
+.s5,.s4 { background: rgba(251,146,60,0.15); color: #fb923c; }
+.s3,.s2,.s1 { background: rgba(248,113,113,0.17); color: #f87171; }
+.nps-pill { display: inline-block; padding: 3px 10px; border-radius: 8px; font-weight: 600; font-size: 12px; font-variant-numeric: tabular-nums; }
+.nps-good { background: rgba(52,211,153,0.15); color: #34d399; }
+.nps-mid { background: rgba(251,146,60,0.15); color: #fb923c; }
+.nps-bad { background: rgba(248,113,113,0.17); color: #f87171; }
+.badge { display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 11px; font-weight: 500; background: #1a1f2b; color: #8b93a7; }
+.badge.err { background: rgba(248,113,113,0.15); color: #f87171; }
+.badge.warn { background: rgba(251,146,60,0.15); color: #fb923c; }
+.badge.ok { background: rgba(52,211,153,0.15); color: #34d399; }
+.badge.churned { background: rgba(168,85,247,0.18); color: #c084fc; }
+.badge.dormant { background: rgba(107,116,135,0.25); color: #b9c0d0; }
+.trend-up { color: #34d399; } .trend-down { color: #f87171; } .trend-flat { color: #8b93a7; }
+.asterisk { color: #fbbf24; margin-left: 2px; cursor: help; font-weight: bold; }
+
+/* Debug mode */
+.debug-toggle { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 8px; background: #1a1f2b; color: #8b93a7; cursor: pointer; font-size: 12px; user-select: none; border: 1px solid #1a1f2b; }
+.debug-toggle:hover { color: #e7ebf3; }
+.debug-toggle.on { background: rgba(251,191,36,0.15); color: #fbbf24; border-color: rgba(251,191,36,0.35); }
+.debug-toggle .dot { width: 8px; height: 8px; border-radius: 50%; background: #3a4252; }
+.debug-toggle.on .dot { background: #fbbf24; box-shadow: 0 0 8px rgba(251,191,36,0.5); }
+.debuggable { position: relative; }
+body.debug .debuggable { cursor: help; outline: 1px dashed rgba(251,191,36,0.3); outline-offset: 2px; border-radius: 4px; }
+body.debug .debuggable:hover { outline-color: #fbbf24; background: rgba(251,191,36,0.04); }
+body.debug .debuggable::after { content: '?'; position: absolute; top: -6px; right: -6px; width: 16px; height: 16px; border-radius: 50%; background: #fbbf24; color: #0b0d12; font-size: 10px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+
+/* Debug panel */
+.debug-panel { position: fixed; top: 0; right: 0; width: 480px; height: 100vh; background: #11151e; border-left: 1px solid rgba(251,191,36,0.35); padding: 22px; overflow-y: auto; z-index: 1000; transform: translateX(100%); transition: transform 0.2s; box-shadow: -10px 0 40px rgba(0,0,0,0.5); }
+.debug-panel.open { transform: translateX(0); }
+.debug-panel .close { position: absolute; top: 12px; right: 14px; background: transparent; border: none; color: #8b93a7; font-size: 22px; cursor: pointer; }
+.debug-panel h3 { color: #fbbf24; font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 6px; }
+.debug-panel h2 { font-size: 18px; color: #f3f5fa; margin-bottom: 16px; margin-top: 4px; }
+.debug-panel .def-block { margin-bottom: 16px; padding-bottom: 14px; border-bottom: 1px solid #1a1f2b; }
+.debug-panel .def-block:last-child { border-bottom: none; }
+.debug-panel .def-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; color: #8b93a7; margin-bottom: 4px; }
+.debug-panel .formula { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 12.5px; background: #0e1219; padding: 10px 12px; border-radius: 6px; color: #c4cee0; overflow-x: auto; border-left: 2px solid #fbbf24; }
+.debug-panel .calc-step { font-family: ui-monospace, Menlo, monospace; font-size: 11.5px; color: #b9c0d0; padding: 3px 0; }
+.debug-panel .value { font-size: 24px; font-weight: 600; color: #fbbf24; font-variant-numeric: tabular-nums; }
+.debug-panel .caveat-box { background: rgba(248,113,113,0.08); border-left: 2px solid #f87171; padding: 10px 12px; border-radius: 4px; font-size: 12.5px; color: #fbb1b1; margin-top: 6px; }
+
+footer { margin-top: 40px; padding-top: 20px; border-top: 1px solid #1a1f2b; text-align: center; color: #6b7487; font-size: 11px; }
+
+.kpi-grid { display:grid; grid-template-columns: repeat(6,1fr); gap:12px; margin-bottom:14px; }
+.kpi { background:#11151e; border:1px solid #1a1f2b; border-radius:12px; padding:14px 16px; }
+.kpi .lbl { font-size:10px; text-transform:uppercase; letter-spacing:0.06em; color:#8b93a7; margin-bottom:6px; }
+.kpi .val { font-size:24px; font-weight:600; letter-spacing:-0.02em; }
+.kpi .sub { font-size:10px; color:#6b7487; margin-top:2px; }
+.lbl-mini { font-size:10px; text-transform:uppercase; letter-spacing:0.06em; color:#8b93a7; margin-bottom:4px; }
+.meta-val { font-size:18px; font-weight:600; letter-spacing:-0.01em; }
+div.row { display:grid; grid-template-columns:1.6fr 1fr; gap:14px; margin-bottom:14px; }
+.chart-wrap { position:relative; height:260px; }
+.caret { display:inline-block; width:10px; color:#6b7487; transition:transform 0.15s; margin-right:4px; }
+tr.expanded .caret { transform:rotate(90deg); }
+tr.detail-row td { border-bottom:1px solid #1a1f2b; padding:14px 18px 16px 38px; font-size:12.5px; color:#b9c0d0; background:#0e1219; }
+tr.detail-row .q { margin:5px 0; padding-left:14px; border-left:2px solid #2a3142; }
+tr.detail-row .signal-reason { margin-top:10px; padding-top:10px; border-top:1px dashed #1a1f2b; font-size:11.5px; color:#8b93a7; }
+tr.detail-row .signal-reason span { display:inline-block; margin-right:12px; }
+tr.detail-row.hidden { display:none; }
+.signal-chip { display:inline-block; padding:2px 7px; border-radius:4px; font-size:10px; font-weight:600; margin:2px 3px 2px 0; font-family:ui-monospace,monospace; }
+.sig-pos { background:rgba(52,211,153,0.15); color:#34d399; }
+.sig-neg { background:rgba(248,113,113,0.17); color:#f87171; }
+.back-link { color:#8b93a7; font-size:13px; display:inline-block; margin-bottom:10px; }
+.back-link:hover { color:#e7ebf3; }
+</style>
+</head><body><div class="wrap">
+
+<a href="../index.html" class="back-link">← All shops</a>
+
+<div class="header">
+  <div>
+    <h1>KONO Nutrition</h1>
+    <p class="muted" style="margin-top:4px">shop_id <span class="mono">29026615374</span> · <span class="badge ok">active</span> · zhardin@kononutrition.com (100%)</p>
+  </div>
+  <div style="text-align:right">
+    <div class="debug-toggle" id="debugBtn" onclick="toggleDebug()">
+      <span class="dot"></span>
+      <span>Debug: <span id="debugState">OFF</span></span>
+      <span class="micro muted">· D</span>
+    </div>
+    <div class="muted small" style="margin-top:10px">
+      <div>Mar 30, 2026 → May 02, 2026</div>
+      <div>43 queries · 23 threads · 5 weeks</div>
+    </div>
+  </div>
+</div>
+
+
+<div class="card" style="margin-bottom:14px">
+  <h2 style="margin-bottom:10px">Customer</h2>
+  <div style="display:grid; grid-template-columns: repeat(4, 1fr); gap:14px">
+    <div>
+      <div class="lbl-mini">Monthly GMV</div>
+      <div class="meta-val">$236.4K</div>
+      <div class="micro muted">2.8K orders</div>
+    </div>
+    <div>
+      <div class="lbl-mini">DataDrew plan</div>
+      <div class="meta-val" style="color:#c084fc">Growth Plan Monthly · $39/mo</div>
+      <div class="micro muted"> <span class="badge ok">declined</span></div>
+    </div>
+    <div>
+      <div class="lbl-mini">Shopify plan</div>
+      <div class="meta-val" style="font-size:16px">Basic</div>
+      <div class="micro muted">13.3K customers · 35 products</div>
+    </div>
+    <div>
+      <div class="lbl-mini">Integrations connected</div>
+      <div style="margin-top:4px"><span class="badge ok">Meta Ads</span> · <span class="badge ok">GA4</span> · <span class="badge ok">Klaviyo</span></div>
+    </div>
+  </div>
+</div>
+
+<div class="card" style="margin-bottom:22px">
+  <h2 style="margin-bottom:10px">Platform adoption <span class="micro muted" style="font-weight:400">· last 90 days from Mixpanel</span></h2>
+  <div class="kpi-grid" style="grid-template-columns: repeat(6, 1fr); margin-bottom:0">
+    <div class="kpi"><div class="lbl" title="drew_ai_message_sent from Mixpanel">Messages (90d)</div><div class="val" style="font-size:20px">30</div></div><div class="kpi"><div class="lbl" title="has_attachments=true · 3.3% of msgs">File uploads</div><div class="val" style="font-size:20px">1</div></div><div class="kpi"><div class="lbl" title="drew_ai_report_downloaded (HTML export)">Reports downloaded</div><div class="val" style="font-size:20px">0</div></div><div class="kpi"><div class="lbl" title="created · triggered">Automations</div><div class="val" style="font-size:20px">0</div></div><div class="kpi"><div class="lbl" title="drew_ai_thread_shared">Threads shared</div><div class="val" style="font-size:20px">0</div></div><div class="kpi"><div class="lbl" title="User pressed Stop (frustration signal)">Generation stops</div><div class="val" style="font-size:20px">1</div></div>
+  </div>
+  <div class="micro muted" style="margin-top:6px">Lifetime: 19 queries · $8.69 in model costs (Intercom)</div>
+</div>
+
+
+<div class="kpi-grid">
+  <div class="kpi debuggable" data-metric="mean"><div class="lbl">Mean<span class="asterisk">*</span></div><div class="val" style="color:#fb923c">6.00</div><div class="sub">23 threads</div></div>
+  <div class="kpi debuggable" data-metric="weighted"><div class="lbl">Weighted<span class="asterisk">*</span></div><div class="val" style="color:#34d399">7.19</div><div class="sub">by query count</div></div>
+  <div class="kpi debuggable" data-metric="nps"><div class="lbl">NPS<span class="asterisk">*</span></div><div class="val" style="color:#34d399">+16</div><div class="sub">18p / 14ps / 11d</div></div>
+  <div class="kpi debuggable" data-metric="trend"><div class="lbl">Trend<span class="asterisk">*</span></div><div class="val" style="font-size:18px"><span class="trend-down">↓ -0.83</span></div><div class="sub">last 2 wks vs prior</div></div>
+  <div class="kpi debuggable" data-metric="last_score"><div class="lbl">Last thread<span class="asterisk">*</span></div><div class="val"><span class="score-pill s5">5</span></div><div class="sub">most recent</div></div>
+  <div class="kpi debuggable" data-metric="errors"><div class="lbl">Reliability</div><div class="val" style="color:#f87171">4/2</div><div class="sub">err / silent</div></div>
+</div>
+
+<div class="kpi-grid" style="grid-template-columns: repeat(6, 1fr); margin-bottom:22px">
+  <div class="kpi debuggable" data-metric="total_queries"><div class="lbl">Queries</div><div class="val">43</div></div>
+  <div class="kpi debuggable" data-metric="avg_queries_per_thread"><div class="lbl">Avg q/thread</div><div class="val">1.87</div><div class="sub">platform avg 4.4</div></div>
+  <div class="kpi debuggable" data-metric="users_count"><div class="lbl">Users</div><div class="val">1</div></div>
+  <div class="kpi debuggable" data-metric="weeks_active"><div class="lbl">Weeks active</div><div class="val">5</div></div>
+  <div class="kpi debuggable" data-metric="days_inactive"><div class="lbl">Inactive</div><div class="val">2<span style="font-size:13px;color:#6b7487">d</span></div></div>
+  <div class="kpi debuggable" data-metric="avg_response_length"><div class="lbl">Avg resp len</div><div class="val">1962</div><div class="sub">chars</div></div>
+</div>
+
+<div class="row">
+  <div class="card">
+    <h2>Sentiment trend</h2>
+    <div class="chart-wrap"><canvas id="trendChart"></canvas></div>
+  </div>
+  <div class="card">
+    <h2>Reaction distribution</h2>
+    <div class="chart-wrap"><canvas id="npsChart"></canvas></div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>Thread-by-thread · click any row to expand queries + signal reasoning</h2>
+  <table>
+    <thead><tr>
+      <th style="width:4%"></th><th style="width:4%">#</th>
+      <th style="width:11%">When</th><th style="width:12%">User</th>
+      <th style="width:5%" class="num">Q's</th>
+      <th>Topic (first query)</th>
+      <th style="width:7%" class="num">Score</th>
+      <th style="width:22%">Signals</th>
+    </tr></thead>
+    <tbody id="threadBody"></tbody>
+  </table>
+</div>
+
+<div class="card caveat">
+  <h2 style="color:#fbbf24">Scoring rubric (auto-applied to every thread)</h2>
+  <p class="small muted" style="margin-bottom:10px">Baseline 5 (neutral). Signals add/subtract · cap [1,10]. Automated pattern matching on query text + AI response heuristics. Click any signal chip in the thread table to see which regex matched.</p>
+  <div style="display:grid; grid-template-columns:1fr 1fr; gap:18px">
+    <div>
+      <h3 style="color:#34d399">Positive</h3>
+      <table style="font-size:12.5px">
+        <tr><td style="padding:5px 8px;color:#86efac"><span class="mono">SP1 +1</span></td><td style="padding:5px 8px">Insight-level output (numbers + insight phrase / structured response)</td></tr>
+        <tr><td style="padding:5px 8px;color:#86efac"><span class="mono">MP1 +1</span></td><td style="padding:5px 8px">Structured response (tables, bold-label rows, or markdown headers)</td></tr>
+        <tr><td style="padding:5px 8px;color:#86efac"><span class="mono">MP2 +1</span></td><td style="padding:5px 8px">≥3 coherent queries</td></tr>
+        <tr><td style="padding:5px 8px;color:#86efac"><span class="mono">MP3 +1</span></td><td style="padding:5px 8px">Final query is specific drill-down</td></tr>
+        <tr><td style="padding:5px 8px;color:#86efac"><span class="mono">MP4 +1</span></td><td style="padding:5px 8px">Follow-up refines (filter/compare/also)</td></tr>
+      </table>
+    </div>
+    <div>
+      <h3 style="color:#f87171">Negative</h3>
+      <table style="font-size:12.5px">
+        <tr><td style="padding:5px 8px;color:#fca5a5"><span class="mono">SN1 −1</span></td><td style="padding:5px 8px">Corrective pushback ("wrong", "off", "not what")</td></tr>
+        <tr><td style="padding:5px 8px;color:#fca5a5"><span class="mono">SN2 −1</span></td><td style="padding:5px 8px">Prescriptive escalation (Steps:, shop_id)</td></tr>
+        <tr><td style="padding:5px 8px;color:#fca5a5"><span class="mono">SN3 −1</span></td><td style="padding:5px 8px">Thread errored (hard failure)</td></tr>
+        <tr><td style="padding:5px 8px;color:#fca5a5"><span class="mono">SN4 −1</span></td><td style="padding:5px 8px">Delivery failure (interrupted / busy / silent / soft-failed: "I can't / rate-limited")</td></tr>
+        <tr><td style="padding:5px 8px;color:#fca5a5"><span class="mono">SN6 −1</span></td><td style="padding:5px 8px">Acknowledgment-only ("Let me gather data..." with no delivery)</td></tr>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div id="debugPanel" class="debug-panel"></div>
+
+<footer><a href="../index.html">← Back to all shops</a> · Source: Drew AI datamart · Press <kbd>D</kbd> for debug mode</footer>
+
+<script>
+
+const METRIC_DEFS = {"mean": {"name": "Mean Score", "formula": "mean(thread.score for thread in threads)", "definition": "Simple arithmetic average of all thread scores for this shop. Each thread scored 1\u201310 via the tiered rubric.", "confidence": "heuristic", "caveat": "Scores are auto-generated via regex/pattern matching \u2014 may differ from human scoring by \u00b11. Asterisk indicates this."}, "weighted": {"name": "Query-weighted Score", "formula": "sum(thread.score \u00d7 thread.n_queries) / total_queries", "definition": "Weighted average \u2014 longer threads (more queries) count more. Tends to give credit to deep engagement.", "confidence": "heuristic", "caveat": "Same caveat as Mean \u2014 auto-scored."}, "nps": {"name": "Reaction NPS", "formula": "(promoter_queries / total_queries \u2212 detractor_queries / total_queries) \u00d7 100", "definition": "NPS-style metric. Promoter = queries in threads scored 8\u201310. Passive = 6\u20137. Detractor = 0\u20135. Calculated on queries not threads (so long good threads move the needle more).", "confidence": "heuristic", "caveat": "Depends on auto-scoring accuracy + the 8/6/0 bucketing choice. Range: \u2212100 to +100."}, "total_queries": {"name": "Total Queries", "formula": "COUNT(rows WHERE shop_id = X)", "definition": "Total number of individual user messages sent to Drew AI in this shop, across all threads.", "confidence": "factual", "caveat": "Direct row count from datamart \u2014 no heuristics."}, "total_threads": {"name": "Threads", "formula": "COUNT(DISTINCT thread_id WHERE shop_id = X)", "definition": "Number of distinct conversation threads started by this shop.", "confidence": "factual"}, "avg_queries_per_thread": {"name": "Avg queries per thread", "formula": "total_queries / total_threads", "definition": "Proxy for engagement depth. Higher = user goes deeper in each conversation. Platform average is ~4.4.", "confidence": "factual"}, "users_count": {"name": "Users", "formula": "COUNT(DISTINCT user_email WHERE shop_id = X)", "definition": "Unique user accounts that queried Drew AI from this shop.", "confidence": "factual"}, "weeks_active": {"name": "Weeks active", "formula": "COUNT(DISTINCT ISO_WEEK(thread_created_at))", "definition": "Calendar weeks where at least one thread was started. Gaps don't reduce the count.", "confidence": "factual", "caveat": "Uses ISO week (Mon\u2013Sun). A thread on Sunday + one on Monday = 2 weeks."}, "errors": {"name": "Errored threads", "formula": "COUNT(threads WHERE status = \"error\")", "definition": "Threads where Drew AI returned an error status (not including interrupted/busy).", "confidence": "factual"}, "silent_rate": {"name": "Silent response rate", "formula": "COUNT(queries WHERE response_length = 0) / total_queries \u00d7 100", "definition": "Percentage of queries where Drew returned an empty response (no text at all). Platform-wide is ~3%.", "confidence": "factual", "caveat": "A non-error status with 0-length response = silent failure. Worth flagging to product."}, "peak_score": {"name": "Peak score", "formula": "max(thread.score for thread in threads)", "definition": "The best-scoring single thread for this shop. Shows what Drew can do when it works for them.", "confidence": "heuristic"}, "worst_score": {"name": "Worst score", "formula": "min(thread.score for thread in threads)", "definition": "The lowest-scoring single thread. Shows the failure mode.", "confidence": "heuristic"}, "last_score": {"name": "Last thread score", "formula": "score of thread with max(thread_created_at)", "definition": "Score of the most recent thread. Leading indicator \u2014 are they currently happy or currently frustrated?", "confidence": "heuristic"}, "trend": {"name": "Recent trend", "formula": "mean(last 14d scores) \u2212 mean(prior 14d scores). \u22650.5 \u2192 improving. \u2264\u22120.5 \u2192 declining.", "definition": "Sentiment direction over time. Requires at least 1 thread in each period.", "confidence": "heuristic", "caveat": "Small sample sizes are common \u2014 trend can flip on a single thread."}, "low_reasons": {"name": "Low-score patterns", "formula": "For threads with score < 7, count negative signals (SN1\u2013SN6) per shop; threads with no SN signal (just a low positive count) \u2192 \"shallow\".", "definition": "Failure-mode breakdown for sub-7 threads. Hover the cell for example topics. Labels: pushback (user said \"wrong\"), scripted (user wrote step-by-step prompt), error (hard fail), delivery-fail (interrupted/busy/silent/soft-fail), ack-only (Drew promised but never delivered), shallow (no insight, no structure \u2014 score floor came from baseline 5).", "confidence": "heuristic", "caveat": "Same auto-scoring caveat as Mean/NPS. A thread can fire multiple SN codes \u2014 counts can exceed thread count."}, "primary_user": {"name": "Primary user", "formula": "user_email with MAX(COUNT(queries)) per shop", "definition": "The individual account that sent the most queries for this shop.", "confidence": "factual"}, "is_agency": {"name": "Agency-operated?", "formula": "Primary user's email domain does not overlap with shop name tokens", "definition": "Heuristic: if the daily user's @domain doesn't match the shop's name (e.g. brand-hackers.co using wearelittles shop), it's likely an agency running the account.", "confidence": "heuristic", "caveat": "Only reliable when shop name is resolved. Agency accounts have different retention dynamics."}, "churn_status": {"name": "Churn status", "formula": "Cross-reference with Mantle #alerts-mantle Slack channel", "definition": "unsubscribed/uninstalled from Mantle. dormant* = no queries for 21+ days (inferred). active = queried within last 21d. unknown = no churn data available.", "confidence": "mixed", "caveat": "Explicit unsubscribe/uninstall events only covered for shops I could map. \"dormant*\" is inferred from inactivity \u2014 not confirmed churn."}, "days_inactive": {"name": "Days since last query", "formula": "(today \u2212 max(thread_created_at)).days", "definition": "Days since the last Drew AI query from this shop.", "confidence": "factual"}, "avg_response_length": {"name": "Avg response length", "formula": "mean(response_length across all queries)", "definition": "Character count of Drew's responses averaged across queries. Higher = more substantive answers (tables, lists, explanations).", "confidence": "factual", "caveat": "Not the same as quality \u2014 a long wrong answer is worse than a short right one. Interpret with score."}};
+const metricData = {"mean": {"value": "6.00 / 10", "steps": ["14 thread scores: T1..T23 scores summed", "sum = 138", "count = 23", "result = 138 / 23 = 6.00"]}, "weighted": {"value": "7.19 / 10", "steps": ["sum(score \u00d7 queries) = 309", "total queries = 43", "weighted = 309 / 43 = 7.19"]}, "nps": {"value": "+16", "steps": ["Promoter queries (score 8-10): 18", "Passive queries (score 6-7): 14", "Detractor queries (score 0-5): 11", "Total queries: 43", "NPS = (18 / 43) \u2212 (11 / 43) \u00d7 100 = +16"]}, "total_queries": {"value": 43, "steps": ["COUNT(rows WHERE shop_id = 29026615374) = 43"]}, "total_threads": {"value": 23, "steps": ["COUNT(DISTINCT thread_id) = 23"]}, "avg_queries_per_thread": {"value": 1.87, "steps": ["43 queries / 23 threads = 1.87"]}, "users_count": {"value": 1, "steps": ["Distinct user_email values: 1", "Top users: zhardin (43)"]}, "weeks_active": {"value": 5, "steps": ["5 distinct ISO weeks from Mar 30 to May 02"]}, "peak_score": {"value": 9, "steps": ["Best thread score: 9", "Topic: \"Oh I see. Those COGS are correct I just didn't realize that people were buying m\""]}, "worst_score": {"value": 3, "steps": ["Worst thread score: 3", "Topic: \"I need to find how many first-time customers were acquired through specific prod\""]}, "last_score": {"value": 5, "steps": ["Most recent thread score: 5"]}, "trend": {"value": "declining", "steps": ["Recent 14d: 2 threads, mean 5.0", "Prior 14d: 18 threads, mean 5.83", "Delta: -0.83 \u2192 declining"]}, "errors": {"value": "4 errors, 0 interrupted, 0 busy, 2 silent queries", "steps": ["COUNT(threads WHERE status=error) = 4", "COUNT(threads WHERE status=interrupted) = 0", "COUNT(threads WHERE status=busy) = 0", "COUNT(queries WHERE response_length=0) = 2 (4.7%)"]}, "silent_rate": {"value": "4.7%", "steps": ["2 silent / 43 total = 4.7%"]}, "primary_user": {"value": "zhardin@kononutrition.com", "steps": ["Top user by query count: zhardin@kononutrition.com", "Queries: 43 of 43 (100%)", "Agency?: No or unknown"]}, "is_agency": {"value": "No", "steps": ["Primary user: zhardin@kononutrition.com", "Shop name: KONO Nutrition", "Heuristic: domain match check"]}, "churn_status": {"value": "active", "steps": ["Lookup shop_id 29026615374 in Mantle churn data:", "Not in Mantle data.", "Fallback: days_inactive = 2", "\u2264 21d \u2192 \"active\""]}, "days_inactive": {"value": "2d", "steps": ["Today \u2212 last_seen (2026-05-02) = 2d"]}, "avg_response_length": {"value": "1962 chars", "steps": ["Mean of response_length across 43 queries = 1962"]}};
+
+function toggleDebug() {
+  const btn = document.getElementById('debugBtn');
+  const on = document.body.classList.toggle('debug');
+  btn.classList.toggle('on', on);
+  document.getElementById('debugState').textContent = on ? 'ON' : 'OFF';
+  if (!on) closePanel();
+}
+function openPanel(metricKey) {
+  if (!document.body.classList.contains('debug')) return;
+  const def = METRIC_DEFS[metricKey];
+  if (!def) return;
+  const data = metricData[metricKey] || {};
+  const panel = document.getElementById('debugPanel');
+  const confidenceColor = {'factual':'#34d399','heuristic':'#fb923c','mixed':'#fbbf24'}[def.confidence] || '#8b93a7';
+  panel.innerHTML = `
+    <button class="close" onclick="closePanel()">×</button>
+    <h3>Metric definition</h3>
+    <h2>${def.name}</h2>
+    <div class="def-block">
+      <div class="def-label">Confidence</div>
+      <div style="color:${confidenceColor}; font-weight:600; text-transform:uppercase; letter-spacing:0.05em; font-size:11px">${def.confidence}</div>
+    </div>
+    <div class="def-block">
+      <div class="def-label">Definition</div>
+      <div>${def.definition}</div>
+    </div>
+    <div class="def-block">
+      <div class="def-label">Formula</div>
+      <div class="formula">${def.formula}</div>
+    </div>
+    ${data.value !== undefined ? `
+    <div class="def-block">
+      <div class="def-label">This shop's value</div>
+      <div class="value">${data.value}</div>
+    </div>` : ''}
+    ${data.steps && data.steps.length ? `
+    <div class="def-block">
+      <div class="def-label">Calculation steps</div>
+      ${data.steps.map(s => '<div class="calc-step">' + s + '</div>').join('')}
+    </div>` : ''}
+    ${def.caveat ? `<div class="caveat-box"><strong>Caveat:</strong> ${def.caveat}</div>` : ''}
+  `;
+  panel.classList.add('open');
+}
+function closePanel() { document.getElementById('debugPanel').classList.remove('open'); }
+document.addEventListener('click', (e) => {
+  const el = e.target.closest('.debuggable');
+  if (el && document.body.classList.contains('debug')) {
+    e.stopPropagation();
+    openPanel(el.dataset.metric);
+  }
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') closePanel();
+  if (e.key === 'd' && !e.target.matches('input,textarea')) toggleDebug();
+});
+
+
+const threads = [{"n": 1, "date": "Mar 30", "time": "18:50", "user": "zhardin", "queries": 18, "topic": "Oh I see. Those COGS are correct I just didn't realize that people were buying more than 1 SKU on th", "score": 9, "signals": ["SP1", "MP1", "MP2", "MP4"], "detail": [{"code": "SP1", "weight": 1, "reason": "Numeric finding + insight phrase (48780 chars)"}, {"code": "MP1", "weight": 1, "reason": "Structured response (42 bold-labels, 83 headers, 1801 pipes)"}, {"code": "MP2", "weight": 1, "reason": "18 queries in thread (\u22653)"}, {"code": "MP4", "weight": 1, "reason": "Q3 refines: \"Also\" in \"Yes,  pull actual Hydrate customer retention/repurchase data...\""}], "pos": 4, "neg": 0, "status": "idle", "avg_resp_len": 2805, "q": ["Oh I see. Those COGS are correct I just didn't realize that people were buying more than 1 SKU on their first purchase which inflated the COGS.\n\nI get it now. \n\nSo give me this same table for Beef and Magnesium:\nSummary: Your Target Meta-Attributed CAC\nGoal\tShopify CAC Target\tMeta CAC Target\nFirst-order break-even\t$23.54\t$28-30\nFirst-order 10% CM\t$19.39\t$23-25\nFirst-order 15% CM\t$17.46\t$21-22", "Ok I want to be first order profitable with Hydrate so re-work the target CAC knowing that", "Yes,  pull actual Hydrate customer retention/repurchase data to see if customers are actually hitting that threshold. Also tell me what my target meta attributed CAC should be for Hydrate.", "Please pull the actual unique new customer count (not orders). Just want to see this before I decide how to move forward", "What are you calculating the Hydrate customer CAC as in this time frame? AND how are you arriving there?", "Let's dive into the Hydrate data a bit more here. Can you really spell it out for me?\n\nX spend on ads, X amount towards COGS, X amount on shipping labels etc", "Yeah let's do option A", "Can you help me understand new customer contribution margin vs. returning customer contribution margin during that time?\n\nAlso let's not get too excited about magnesium because ads only started on Feb. 27th for that one.", "let's do option 2 and I'll help you map the campaigns to the right products. We'll ignore the Halo effect benefits for now.", "wait so is that magnesium data (revenue and ad spend) adjusted accordingly for the ads start date of Feb. 27th?", "How would you suggest distributing ad spend? We have product specific campaigns set up in the ad account already so It would be really interesting to see the Hydrate campaign ad spend only distributed to the hydrate pouches and hydrate stick packs. Same for Beef protein and magnesium.\n\nWhat are your thoughts and pros and cons of doing that?", "See column \"Cost per item\"", "Let's look at last 90 days.\n\nCan you allocate ad spend evenly to start?\n\n$8.50 shipping per order. (So orders with multiple items will share shipping label cost evenly)", "Shopify already has COGS per each item.", "COGS + allocated ad spend is what I want to apply with an average shipping label cost of $8.50", "Can you calculate SKU level contribution margin?", "Protein is just for the two beef protein SKUs (no ad spend for whey)\n\nBolivar is for the Hydrate skus ONLY\n\nLet's exclude Anniversary sale entirely", "Hang on... what's the COGS you have on file for the Hydrate SKU's again?"]}, {"n": 2, "date": "Apr 03", "time": "02:26", "user": "zhardin", "queries": 2, "topic": "is that for both beef SKU's? can you separate that so I can see both flavors?", "score": 7, "signals": ["SP1", "MP1"], "detail": [{"code": "SP1", "weight": 1, "reason": "Numeric finding + structured (4 bold-labels, 18 headers, 310 pipes) (6187 chars)"}, {"code": "MP1", "weight": 1, "reason": "Structured response (4 bold-labels, 18 headers, 310 pipes)"}], "pos": 2, "neg": 0, "status": "idle", "avg_resp_len": 3093, "q": ["is that for both beef SKU's? can you separate that so I can see both flavors?", "What are some ways that you can help me with forecasting as it relates to purchasing. Assuming every product takes 90 days to arrive in our warehouse after a PO is placed. \n\nTell me how much beef protein I should buy and when from now until the end of the year based on our trajectory."]}, {"n": 3, "date": "Apr 03", "time": "14:20", "user": "zhardin", "queries": 2, "topic": "Let's take the anniversary sale ad spend out of the equation now and see the same break down", "score": 7, "signals": ["SP1", "MP1"], "detail": [{"code": "SP1", "weight": 1, "reason": "Numeric finding + insight phrase (1669 chars)"}, {"code": "MP1", "weight": 1, "reason": "Structured response (3 bold-labels, 0 headers, 60 pipes)"}], "pos": 2, "neg": 0, "status": "idle", "avg_resp_len": 834, "q": ["Let's take the anniversary sale ad spend out of the equation now and see the same break down", "Let's look at Meta ad spend Month over month in 2026. How (what %) has spend increased each month?"]}, {"n": 4, "date": "Apr 07", "time": "14:18", "user": "zhardin", "queries": 1, "topic": "I need to extract ALL rows for the \"High Priority: One-and-Done\" segment for shop_id = 29026615374. ", "score": 5, "signals": ["SP1", "SN3"], "detail": [{"code": "SP1", "weight": 1, "reason": "Numeric finding + insight phrase (4489 chars)"}, {"code": "SN3", "weight": -1, "reason": "Thread status = error"}], "pos": 1, "neg": 1, "status": "error", "avg_resp_len": 4489, "q": ["I need to extract ALL rows for the \"High Priority: One-and-Done\" segment for shop_id = 29026615374. There are ~3,320 customers total. The SQL tool returns max 100 rows per query.\n\nYOU MUST RUN THIS QUERY MANY TIMES with different OFFSET values. Run the query below, incrementing OFFSET by 100 each time. Start at OFFSET 0, then 100, 200, 300, 400, 500, 600, 700, 800, 900, 1000, 1100, 1200, 1300, 1400, 1500, 1600, 1700, 1800, 1900, 2000, 2100, 2200, 2300, 2400, 2500, 2600, 2700, 2800, 2900, 3000, 3"]}, {"n": 5, "date": "Apr 07", "time": "15:00", "user": "zhardin", "queries": 1, "topic": "You are running a scheduled automation for KONO Nutrition.\n\n## Analysis Task\nCheck my store's revenu", "score": 7, "signals": ["SP1", "MP1"], "detail": [{"code": "SP1", "weight": 1, "reason": "Numeric finding + insight phrase (1862 chars)"}, {"code": "MP1", "weight": 1, "reason": "Structured response (3 bold-labels, 0 headers, 0 pipes)"}], "pos": 2, "neg": 0, "status": "idle", "avg_resp_len": 1862, "q": ["You are running a scheduled automation for KONO Nutrition.\n\n## Analysis Task\nCheck my store's revenue for yesterday and compare it to the 7-day trailing average (excluding yesterday).\n\n**Alert criteria:** If yesterday's revenue was more than 20% below the 7-day average, this is an alert.\n\nIf the alert triggers:\n\n1. State the revenue drop clearly: \"Yesterday's revenue was $X, which is Y% below your 7-day average of $Z.\"\n2. **Root cause analysis**: Investigate what caused the drop by checking:\n   "]}, {"n": 6, "date": "Apr 08", "time": "15:00", "user": "zhardin", "queries": 1, "topic": "You are running a scheduled automation for KONO Nutrition.\n\n## Analysis Task\nCheck my store's revenu", "score": 7, "signals": ["SP1", "MP1"], "detail": [{"code": "SP1", "weight": 1, "reason": "Numeric finding + structured (8 bold-labels, 1 headers, 0 pipes) (2252 chars)"}, {"code": "MP1", "weight": 1, "reason": "Structured response (8 bold-labels, 1 headers, 0 pipes)"}], "pos": 2, "neg": 0, "status": "idle", "avg_resp_len": 2252, "q": ["You are running a scheduled automation for KONO Nutrition.\n\n## Analysis Task\nCheck my store's revenue for yesterday and compare it to the 7-day trailing average (excluding yesterday).\n\n**Alert criteria:** If yesterday's revenue was more than 20% below the 7-day average, this is an alert.\n\nIf the alert triggers:\n\n1. State the revenue drop clearly: \"Yesterday's revenue was $X, which is Y% below your 7-day average of $Z.\"\n2. **Root cause analysis**: Investigate what caused the drop by checking:\n   "]}, {"n": 7, "date": "Apr 09", "time": "15:00", "user": "zhardin", "queries": 1, "topic": "You are running a scheduled automation for KONO Nutrition.\n\n## Analysis Task\nCheck my store's revenu", "score": 7, "signals": ["SP1", "MP1"], "detail": [{"code": "SP1", "weight": 1, "reason": "Numeric finding + insight phrase (1790 chars)"}, {"code": "MP1", "weight": 1, "reason": "Structured response (2 bold-labels, 1 headers, 0 pipes)"}], "pos": 2, "neg": 0, "status": "idle", "avg_resp_len": 1790, "q": ["You are running a scheduled automation for KONO Nutrition.\n\n## Analysis Task\nCheck my store's revenue for yesterday and compare it to the 7-day trailing average (excluding yesterday).\n\n**Alert criteria:** If yesterday's revenue was more than 20% below the 7-day average, this is an alert.\n\nIf the alert triggers:\n\n1. State the revenue drop clearly: \"Yesterday's revenue was $X, which is Y% below your 7-day average of $Z.\"\n2. **Root cause analysis**: Investigate what caused the drop by checking:\n   "]}, {"n": 8, "date": "Apr 10", "time": "15:00", "user": "zhardin", "queries": 1, "topic": "You are running a scheduled automation for KONO Nutrition.\n\n## Analysis Task\nCheck my store's revenu", "score": 7, "signals": ["SP1", "MP1"], "detail": [{"code": "SP1", "weight": 1, "reason": "Numeric finding + structured (0 bold-labels, 4 headers, 40 pipes) (1739 chars)"}, {"code": "MP1", "weight": 1, "reason": "Structured response (0 bold-labels, 4 headers, 40 pipes)"}], "pos": 2, "neg": 0, "status": "idle", "avg_resp_len": 1739, "q": ["You are running a scheduled automation for KONO Nutrition.\n\n## Analysis Task\nCheck my store's revenue for yesterday and compare it to the 7-day trailing average (excluding yesterday).\n\n**Alert criteria:** If yesterday's revenue was more than 20% below the 7-day average, this is an alert.\n\nIf the alert triggers:\n\n1. State the revenue drop clearly: \"Yesterday's revenue was $X, which is Y% below your 7-day average of $Z.\"\n2. **Root cause analysis**: Investigate what caused the drop by checking:\n   "]}, {"n": 9, "date": "Apr 10", "time": "20:01", "user": "zhardin", "queries": 2, "topic": "Use shopify data\n\n\nI want you to look at the last 6 months and tell me how many first time customers", "score": 4, "signals": ["SN3"], "detail": [{"code": "SN3", "weight": -1, "reason": "Thread status = error"}], "pos": 0, "neg": 1, "status": "error", "avg_resp_len": 0, "q": ["Use shopify data\n\n\nI want you to look at the last 6 months and tell me how many first time customers came in on KN-HYD-A-STICK & KN-HYD-A-STICK2 vs. KN-HYD-A-POUCH?", "I want you to look at the last 6 months and tell me how many first time customers came in on CASE-KN-HYD-A-STICK & KN-HYD-A-STICK2 vs. CASE-KN-HYD-A-POUCH"]}, {"n": 10, "date": "Apr 10", "time": "20:11", "user": "zhardin", "queries": 1, "topic": "I need to find how many first-time customers were acquired through specific product SKUs over the la", "score": 3, "signals": ["SN2", "SN3"], "detail": [{"code": "SN2", "weight": -1, "reason": "Q1 prescriptive: \"I need to find\" (prompt 1106 chars)"}, {"code": "SN3", "weight": -1, "reason": "Thread status = error"}], "pos": 0, "neg": 2, "status": "error", "avg_resp_len": 121, "q": ["I need to find how many first-time customers were acquired through specific product SKUs over the last 6 months (2025-10-10 to 2026-04-09) for shop_id 29026615374.\n\nA \"first-time customer\" means the customer's FIRST-EVER order contained the product. We need to:\n\n1. Find each customer's first order (earliest order date).\n2. Check if that first order contained any of these SKUs: 'KN-HYD-A-STICK', 'KN-HYD-A-STICK2', or 'KN-HYD-A-POUCH'.\n3. Only count first orders that occurred within the last 6 mon"]}, {"n": 11, "date": "Apr 10", "time": "20:31", "user": "zhardin", "queries": 1, "topic": "I need to find how many first-time customers came in on the product with SKU \"KN-HYD-A-POUCH\" over t", "score": 3, "signals": ["SN2", "SN3"], "detail": [{"code": "SN2", "weight": -1, "reason": "Q1 prescriptive: \"I need to find\" (prompt 871 chars)"}, {"code": "SN3", "weight": -1, "reason": "Thread status = error"}], "pos": 0, "neg": 2, "status": "error", "avg_resp_len": 110, "q": ["I need to find how many first-time customers came in on the product with SKU \"KN-HYD-A-POUCH\" over the last 6 months (2025-10-10 to 2026-04-09).\n\nA \"first-time customer\" means the FIRST order that customer ever placed with the shop was an order containing this SKU. So I need to:\n\n1. Find all customers whose very first order (by order date) contained the SKU \"KN-HYD-A-POUCH\"\n2. Filter to only those whose first order fell within the last 6 months (2025-10-10 to 2026-04-09)\n3. Return the total coun"]}, {"n": 12, "date": "Apr 11", "time": "15:00", "user": "zhardin", "queries": 1, "topic": "You are running a scheduled automation for KONO Nutrition.\n\n## Analysis Task\nCheck my store's revenu", "score": 5, "signals": [], "detail": [], "pos": 0, "neg": 0, "status": "idle", "avg_resp_len": 359, "q": ["You are running a scheduled automation for KONO Nutrition.\n\n## Analysis Task\nCheck my store's revenue for yesterday and compare it to the 7-day trailing average (excluding yesterday).\n\n**Alert criteria:** If yesterday's revenue was more than 20% below the 7-day average, this is an alert.\n\nIf the alert triggers:\n\n1. State the revenue drop clearly: \"Yesterday's revenue was $X, which is Y% below your 7-day average of $Z.\"\n2. **Root cause analysis**: Investigate what caused the drop by checking:\n   "]}, {"n": 13, "date": "Apr 12", "time": "15:00", "user": "zhardin", "queries": 1, "topic": "You are running a scheduled automation for KONO Nutrition.\n\n## Analysis Task\nCheck my store's revenu", "score": 5, "signals": [], "detail": [], "pos": 0, "neg": 0, "status": "idle", "avg_resp_len": 112, "q": ["You are running a scheduled automation for KONO Nutrition.\n\n## Analysis Task\nCheck my store's revenue for yesterday and compare it to the 7-day trailing average (excluding yesterday).\n\n**Alert criteria:** If yesterday's revenue was more than 20% below the 7-day average, this is an alert.\n\nIf the alert triggers:\n\n1. State the revenue drop clearly: \"Yesterday's revenue was $X, which is Y% below your 7-day average of $Z.\"\n2. **Root cause analysis**: Investigate what caused the drop by checking:\n   "]}, {"n": 14, "date": "Apr 13", "time": "15:00", "user": "zhardin", "queries": 1, "topic": "You are running a scheduled automation for KONO Nutrition.\n\n## Analysis Task\nCheck my store's revenu", "score": 5, "signals": [], "detail": [], "pos": 0, "neg": 0, "status": "idle", "avg_resp_len": 133, "q": ["You are running a scheduled automation for KONO Nutrition.\n\n## Analysis Task\nCheck my store's revenue for yesterday and compare it to the 7-day trailing average (excluding yesterday).\n\n**Alert criteria:** If yesterday's revenue was more than 20% below the 7-day average, this is an alert.\n\nIf the alert triggers:\n\n1. State the revenue drop clearly: \"Yesterday's revenue was $X, which is Y% below your 7-day average of $Z.\"\n2. **Root cause analysis**: Investigate what caused the drop by checking:\n   "]}, {"n": 15, "date": "Apr 13", "time": "15:00", "user": "zhardin", "queries": 1, "topic": "You are running a scheduled automation for KONO Nutrition.\n\n## Analysis Task\nAnalyze my store's perf", "score": 7, "signals": ["SP1", "MP1"], "detail": [{"code": "SP1", "weight": 1, "reason": "Numeric finding + insight phrase (1928 chars)"}, {"code": "MP1", "weight": 1, "reason": "Structured response (1 bold-labels, 2 headers, 2 pipes)"}], "pos": 2, "neg": 0, "status": "idle", "avg_resp_len": 1928, "q": ["You are running a scheduled automation for KONO Nutrition.\n\n## Analysis Task\nAnalyze my store's performance for the last 7 days compared to the previous 7 days.\n\nInclude:\n\n1. **Revenue & Orders**: Total revenue, order count, AOV -- with absolute values and % change. Show daily revenue as a line chart.\n2. **Ad Performance** (if ads connected): Total ad spend, blended ROAS, CPA by channel (Meta, Google). Compare period-over-period. Flag any channel with ROAS below 2x.\n3. **Customer Acquisition**: "]}, {"n": 16, "date": "Apr 13", "time": "16:00", "user": "zhardin", "queries": 1, "topic": "You are running a scheduled automation for KONO Nutrition.\n\n## Analysis Task\nProvide a detailed week", "score": 7, "signals": ["SP1", "MP1"], "detail": [{"code": "SP1", "weight": 1, "reason": "Numeric finding + insight phrase (1719 chars)"}, {"code": "MP1", "weight": 1, "reason": "Structured response (3 bold-labels, 1 headers, 0 pipes)"}], "pos": 2, "neg": 0, "status": "idle", "avg_resp_len": 1719, "q": ["You are running a scheduled automation for KONO Nutrition.\n\n## Analysis Task\nProvide a detailed weekly review of my Meta (Facebook/Instagram) Ads performance for the last 7 days compared to the previous 7 days.\n\nInclude:\n\n1. **Account Overview**: Total spend, ROAS, CPA, CPM, CTR, link clicks, purchases \u2014 with WoW % change for each.\n2. **Campaign Performance Table**: All active campaigns sorted by spend. For each: spend, ROAS, CPA, purchases, and WoW change. Flag campaigns with ROAS below 2x that"]}, {"n": 17, "date": "Apr 13", "time": "17:00", "user": "zhardin", "queries": 1, "topic": "You are running a scheduled automation for KONO Nutrition.\n\n## Analysis Task\nAnalyze my product cata", "score": 7, "signals": ["SP1", "MP1"], "detail": [{"code": "SP1", "weight": 1, "reason": "Numeric finding + insight phrase (1880 chars)"}, {"code": "MP1", "weight": 1, "reason": "Structured response (2 bold-labels, 7 headers, 40 pipes)"}], "pos": 2, "neg": 0, "status": "idle", "avg_resp_len": 1880, "q": ["You are running a scheduled automation for KONO Nutrition.\n\n## Analysis Task\nAnalyze my product catalog performance for the last 7 days compared to the previous 7 days.\n\nInclude:\n\n1. **Top 10 Products by Revenue**: Product name, revenue, units sold, AOV, and WoW % change. Highlight any product that grew more than 30% or declined more than 30%.\n2. **New Entrants & Exits**: Products that entered the top 10 this week (weren't in top 10 last week) and products that dropped out. Why might this be hap"]}, {"n": 18, "date": "Apr 13", "time": "17:00", "user": "zhardin", "queries": 1, "topic": "You are running a scheduled automation for KONO Nutrition.\n\n## Analysis Task\nAnalyze my store's RFM ", "score": 7, "signals": ["SP1", "MP1"], "detail": [{"code": "SP1", "weight": 1, "reason": "Numeric finding + insight phrase (1679 chars)"}, {"code": "MP1", "weight": 1, "reason": "Structured response (3 bold-labels, 4 headers, 41 pipes)"}], "pos": 2, "neg": 0, "status": "idle", "avg_resp_len": 1679, "q": ["You are running a scheduled automation for KONO Nutrition.\n\n## Analysis Task\nAnalyze my store's RFM customer segments and provide a weekly retention-focused report.\n\nInclude:\n\n1. **Segment Distribution**: Show the current count and % of customers in each RFM segment (Champions, Loyal, Promising, New, Warm Leads, Cold Leads, Need Attention, Should Not Lose, Sleepers, Lost). Present as a summary table.\n2. **Revenue Concentration**: What % of last 30 days' revenue came from Champions + Loyal custom"]}, {"n": 19, "date": "Apr 14", "time": "15:00", "user": "zhardin", "queries": 1, "topic": "You are running a scheduled automation for KONO Nutrition.\n\n## Analysis Task\nCheck my store's revenu", "score": 5, "signals": [], "detail": [], "pos": 0, "neg": 0, "status": "idle", "avg_resp_len": 584, "q": ["You are running a scheduled automation for KONO Nutrition.\n\n## Analysis Task\nCheck my store's revenue for yesterday and compare it to the 7-day trailing average (excluding yesterday).\n\n**Alert criteria:** If yesterday's revenue was more than 20% below the 7-day average, this is an alert.\n\nIf the alert triggers:\n\n1. State the revenue drop clearly: \"Yesterday's revenue was $X, which is Y% below your 7-day average of $Z.\"\n2. **Root cause analysis**: Investigate what caused the drop by checking:\n   "]}, {"n": 20, "date": "Apr 15", "time": "15:00", "user": "zhardin", "queries": 1, "topic": "You are running a scheduled automation for KONO Nutrition.\n\n## Analysis Task\nCheck my store's revenu", "score": 7, "signals": ["SP1", "MP1"], "detail": [{"code": "SP1", "weight": 1, "reason": "Numeric finding + insight phrase (2067 chars)"}, {"code": "MP1", "weight": 1, "reason": "Structured response (10 bold-labels, 0 headers, 0 pipes)"}], "pos": 2, "neg": 0, "status": "idle", "avg_resp_len": 2067, "q": ["You are running a scheduled automation for KONO Nutrition.\n\n## Analysis Task\nCheck my store's revenue for yesterday and compare it to the 7-day trailing average (excluding yesterday).\n\n**Alert criteria:** If yesterday's revenue was more than 20% below the 7-day average, this is an alert.\n\nIf the alert triggers:\n\n1. State the revenue drop clearly: \"Yesterday's revenue was $X, which is Y% below your 7-day average of $Z.\"\n2. **Root cause analysis**: Investigate what caused the drop by checking:\n   "]}, {"n": 21, "date": "Apr 20", "time": "21:35", "user": "zhardin", "queries": 1, "topic": "Are you able to help me identify people based on the RFM score? I want to find two segments\n\n#1 in t", "score": 7, "signals": ["SP1", "MP1"], "detail": [{"code": "SP1", "weight": 1, "reason": "Numeric finding + insight phrase (1828 chars)"}, {"code": "MP1", "weight": 1, "reason": "Structured response (0 bold-labels, 3 headers, 24 pipes)"}], "pos": 2, "neg": 0, "status": "idle", "avg_resp_len": 1828, "q": ["Are you able to help me identify people based on the RFM score? I want to find two segments\n\n#1 in the Needs Attention RFM category and never purchased any Beef Protein SKUs\n\n#2 in the Needs Attention RFM category and never purchased any Hydrate SKUs"]}, {"n": 22, "date": "May 01", "time": "15:00", "user": "zhardin", "queries": 1, "topic": "You are running a scheduled automation for KONO Nutrition.\n\n## Analysis Task\nCheck my store's revenu", "score": 5, "signals": [], "detail": [], "pos": 0, "neg": 0, "status": "idle", "avg_resp_len": 168, "q": ["You are running a scheduled automation for KONO Nutrition.\n\n## Analysis Task\nCheck my store's revenue for yesterday and compare it to the 7-day trailing average (excluding yesterday).\n\n**Alert criteria:** If yesterday's revenue was more than 20% below the 7-day average, this is an alert.\n\nIf the alert triggers:\n\n1. State the revenue drop clearly: \"Yesterday's revenue was $X, which is Y% below your 7-day average of $Z.\"\n2. **Root cause analysis**: Investigate what caused the drop by checking:\n   "]}, {"n": 23, "date": "May 02", "time": "15:00", "user": "zhardin", "queries": 1, "topic": "You are running a scheduled automation for KONO Nutrition.\n\n## Analysis Task\nCheck my store's revenu", "score": 5, "signals": [], "detail": [], "pos": 0, "neg": 0, "status": "idle", "avg_resp_len": 1214, "q": ["You are running a scheduled automation for KONO Nutrition.\n\n## Analysis Task\nCheck my store's revenue for yesterday and compare it to the 7-day trailing average (excluding yesterday).\n\n**Alert criteria:** If yesterday's revenue was more than 20% below the 7-day average, this is an alert.\n\nIf the alert triggers:\n\n1. State the revenue drop clearly: \"Yesterday's revenue was $X, which is Y% below your 7-day average of $Z.\"\n2. **Root cause analysis**: Investigate what caused the drop by checking:\n   "]}];
+const tbody = document.getElementById('threadBody');
+threads.forEach(t => {
+  const tr = document.createElement('tr');
+  tr.className = 'row';
+  const sigHtml = t.signals.map(sg => {
+    const pos = ['SP1','SP2','SP3','MP1','MP2','MP3','MP4'].some(p => sg.startsWith(p));
+    return '<span class="signal-chip ' + (pos?'sig-pos':'sig-neg') + '">' + sg + '</span>';
+  }).join('');
+  tr.innerHTML = `
+    <td><span class="caret">▶</span></td>
+    <td class="mono muted">${t.n}</td>
+    <td>${t.date} <span class="micro muted">${t.time}</span></td>
+    <td class="small"><span class="badge">${t.user.substring(0,18)}</span></td>
+    <td class="num mono">${t.queries}</td>
+    <td class="small">${t.topic.replace(/</g,'&lt;')} ${t.status==='error'?'<span class="badge err">ERROR</span>':t.status==='interrupted'?'<span class="badge warn">INTR</span>':t.status==='busy'?'<span class="badge warn">BUSY</span>':''}</td>
+    <td class="num"><span class="score-pill s${t.score}">${t.score}</span></td>
+    <td>${sigHtml || '<span class="muted micro">—</span>'}</td>
+  `;
+  tbody.appendChild(tr);
+  const dr = document.createElement('tr');
+  dr.className = 'detail-row hidden';
+  const reasons = t.detail.map(d => `<span><span class="signal-chip ${d.weight>0?'sig-pos':'sig-neg'}">${d.code} ${d.weight>0?'+':''}${d.weight}</span> ${d.reason.replace(/</g,'&lt;')}</span>`).join('');
+  dr.innerHTML = `
+    <td colspan="8">
+      ${t.q.map(q => '<div class="q">'+q.replace(/</g,'&lt;')+'</div>').join('')}
+      ${reasons ? '<div class="signal-reason"><strong style="color:#fbbf24">Why these signals fired:</strong><br>' + reasons + '</div>' : ''}
+      <div class="signal-reason"><strong>Score calc:</strong> 5 (baseline) + ${t.pos} (positives) − ${t.neg} (negatives) = ${t.score} ${t.avg_resp_len?' · avg response length ' + t.avg_resp_len + ' chars':''}</div>
+    </td>`;
+  tbody.appendChild(dr);
+  tr.addEventListener('click', () => { tr.classList.toggle('expanded'); dr.classList.toggle('hidden'); });
+});
+
+Chart.defaults.color = '#8b93a7';
+Chart.defaults.font.family = '-apple-system,BlinkMacSystemFont,"Inter",sans-serif';
+Chart.defaults.font.size = 11;
+Chart.defaults.borderColor = '#1a1f2b';
+const scoreColor = s => s>=8?'#34d399':s>=6?'#60a5fa':s>=4?'#fb923c':'#f87171';
+
+new Chart(document.getElementById('trendChart'), {
+  type:'line',
+  data:{ labels: threads.map(t => `#${t.n} ${t.date}`),
+    datasets:[{ label:'Score', data: threads.map(t=>t.score),
+      borderColor:'#fb923c', borderWidth:2.5, tension:0.35,
+      pointRadius:5, pointBackgroundColor: threads.map(t=>scoreColor(t.score)),
+      pointBorderColor:'#0b0d12', pointBorderWidth:2, fill:true,
+      backgroundColor:'rgba(251,146,60,0.12)' }]
+  },
+  options:{ responsive:true, maintainAspectRatio:false,
+    scales:{ y:{min:0, max:10, ticks:{stepSize:2}, grid:{color:'#1a1f2b'}}, x:{grid:{display:false}} },
+    plugins:{ legend:{display:false},
+      tooltip:{ backgroundColor:'#1a1f2b', padding:10,
+        callbacks:{ afterLabel:(ctx)=>{ const t=threads[ctx.dataIndex]; return t.user+' · '+t.queries+'q · '+t.signals.join(','); } } } }
+  }
+});
+
+new Chart(document.getElementById('npsChart'), {
+  type:'doughnut',
+  data:{ labels:['Promoters (8-10)','Passives (6-7)','Detractors (0-5)'],
+    datasets:[{ data:[18,14,11],
+      backgroundColor:['#34d399','#60a5fa','#f87171'], borderColor:'#0b0d12', borderWidth:3 }] },
+  options:{ responsive:true, maintainAspectRatio:false, cutout:'68%',
+    plugins:{ legend:{position:'bottom',labels:{padding:10,font:{size:11},boxWidth:10,boxHeight:10}},
+      tooltip:{backgroundColor:'#1a1f2b',padding:10,
+        callbacks:{label:ctx=>`${ctx.label}: ${ctx.parsed} queries (${(43 ? (ctx.parsed/43*100).toFixed(0) : 0)}%)`} } }
+  },
+  plugins:[{ id:'center', afterDraw(chart) {
+    const {ctx,chartArea:{width,height,top,left}} = chart;
+    ctx.save();
+    ctx.fillStyle = '#34d399';
+    ctx.font = 'bold 28px -apple-system'; ctx.textAlign = 'center';
+    ctx.fillText('+16', left+width/2, top+height/2-2);
+    ctx.fillStyle = '#8b93a7'; ctx.font = '10px -apple-system';
+    ctx.fillText('NPS', left+width/2, top+height/2+16);
+    ctx.restore();
+  } }]
+});
+</script>
+</div></body></html>

@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Unknown (5800132681) — Drew AI Analysis</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { background: #0b0d12; color: #e7ebf3; font-family: -apple-system, BlinkMacSystemFont, "Inter", "SF Pro Display", "Segoe UI", sans-serif; font-size: 14px; line-height: 1.5; -webkit-font-smoothing: antialiased; }
+.wrap { max-width: 1500px; margin: 0 auto; padding: 28px 32px 80px; }
+h1 { font-size: 24px; font-weight: 600; letter-spacing: -0.01em; }
+h2 { font-size: 16px; font-weight: 600; margin-bottom: 14px; color: #f3f5fa; }
+h3 { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: #8b93a7; margin-bottom: 10px; }
+a { color: #5fb8ff; text-decoration: none; }
+a:hover { text-decoration: underline; }
+.muted { color: #8b93a7; }
+.small { font-size: 12px; }
+.micro { font-size: 11px; }
+.mono { font-family: ui-monospace, "SF Mono", Menlo, monospace; }
+.card { background: #11151e; border: 1px solid #1a1f2b; border-radius: 12px; padding: 20px; margin-bottom: 14px; }
+.card.caveat { background: rgba(234,179,8,0.04); border-color: rgba(234,179,8,0.22); }
+.header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 22px; padding-bottom: 18px; border-bottom: 1px solid #1a1f2b; gap: 20px; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th { text-align: left; padding: 10px 12px; color: #8b93a7; font-weight: 500; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; border-bottom: 1px solid #1a1f2b; cursor: pointer; user-select: none; position: relative; }
+th:hover { color: #e7ebf3; }
+td { padding: 11px 12px; border-bottom: 1px solid #151a24; vertical-align: top; }
+tr.row:hover { background: #161b26; cursor: pointer; }
+td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.score-pill { display: inline-flex; align-items: center; justify-content: center; min-width: 38px; padding: 3px 10px; border-radius: 8px; font-weight: 600; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.s10,.s9,.s8 { background: rgba(52,211,153,0.15); color: #34d399; }
+.s7,.s6 { background: rgba(96,165,250,0.15); color: #60a5fa; }
+.s5,.s4 { background: rgba(251,146,60,0.15); color: #fb923c; }
+.s3,.s2,.s1 { background: rgba(248,113,113,0.17); color: #f87171; }
+.nps-pill { display: inline-block; padding: 3px 10px; border-radius: 8px; font-weight: 600; font-size: 12px; font-variant-numeric: tabular-nums; }
+.nps-good { background: rgba(52,211,153,0.15); color: #34d399; }
+.nps-mid { background: rgba(251,146,60,0.15); color: #fb923c; }
+.nps-bad { background: rgba(248,113,113,0.17); color: #f87171; }
+.badge { display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 11px; font-weight: 500; background: #1a1f2b; color: #8b93a7; }
+.badge.err { background: rgba(248,113,113,0.15); color: #f87171; }
+.badge.warn { background: rgba(251,146,60,0.15); color: #fb923c; }
+.badge.ok { background: rgba(52,211,153,0.15); color: #34d399; }
+.badge.churned { background: rgba(168,85,247,0.18); color: #c084fc; }
+.badge.dormant { background: rgba(107,116,135,0.25); color: #b9c0d0; }
+.trend-up { color: #34d399; } .trend-down { color: #f87171; } .trend-flat { color: #8b93a7; }
+.asterisk { color: #fbbf24; margin-left: 2px; cursor: help; font-weight: bold; }
+
+/* Debug mode */
+.debug-toggle { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 8px; background: #1a1f2b; color: #8b93a7; cursor: pointer; font-size: 12px; user-select: none; border: 1px solid #1a1f2b; }
+.debug-toggle:hover { color: #e7ebf3; }
+.debug-toggle.on { background: rgba(251,191,36,0.15); color: #fbbf24; border-color: rgba(251,191,36,0.35); }
+.debug-toggle .dot { width: 8px; height: 8px; border-radius: 50%; background: #3a4252; }
+.debug-toggle.on .dot { background: #fbbf24; box-shadow: 0 0 8px rgba(251,191,36,0.5); }
+.debuggable { position: relative; }
+body.debug .debuggable { cursor: help; outline: 1px dashed rgba(251,191,36,0.3); outline-offset: 2px; border-radius: 4px; }
+body.debug .debuggable:hover { outline-color: #fbbf24; background: rgba(251,191,36,0.04); }
+body.debug .debuggable::after { content: '?'; position: absolute; top: -6px; right: -6px; width: 16px; height: 16px; border-radius: 50%; background: #fbbf24; color: #0b0d12; font-size: 10px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+
+/* Debug panel */
+.debug-panel { position: fixed; top: 0; right: 0; width: 480px; height: 100vh; background: #11151e; border-left: 1px solid rgba(251,191,36,0.35); padding: 22px; overflow-y: auto; z-index: 1000; transform: translateX(100%); transition: transform 0.2s; box-shadow: -10px 0 40px rgba(0,0,0,0.5); }
+.debug-panel.open { transform: translateX(0); }
+.debug-panel .close { position: absolute; top: 12px; right: 14px; background: transparent; border: none; color: #8b93a7; font-size: 22px; cursor: pointer; }
+.debug-panel h3 { color: #fbbf24; font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 6px; }
+.debug-panel h2 { font-size: 18px; color: #f3f5fa; margin-bottom: 16px; margin-top: 4px; }
+.debug-panel .def-block { margin-bottom: 16px; padding-bottom: 14px; border-bottom: 1px solid #1a1f2b; }
+.debug-panel .def-block:last-child { border-bottom: none; }
+.debug-panel .def-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; color: #8b93a7; margin-bottom: 4px; }
+.debug-panel .formula { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 12.5px; background: #0e1219; padding: 10px 12px; border-radius: 6px; color: #c4cee0; overflow-x: auto; border-left: 2px solid #fbbf24; }
+.debug-panel .calc-step { font-family: ui-monospace, Menlo, monospace; font-size: 11.5px; color: #b9c0d0; padding: 3px 0; }
+.debug-panel .value { font-size: 24px; font-weight: 600; color: #fbbf24; font-variant-numeric: tabular-nums; }
+.debug-panel .caveat-box { background: rgba(248,113,113,0.08); border-left: 2px solid #f87171; padding: 10px 12px; border-radius: 4px; font-size: 12.5px; color: #fbb1b1; margin-top: 6px; }
+
+footer { margin-top: 40px; padding-top: 20px; border-top: 1px solid #1a1f2b; text-align: center; color: #6b7487; font-size: 11px; }
+
+.kpi-grid { display:grid; grid-template-columns: repeat(6,1fr); gap:12px; margin-bottom:14px; }
+.kpi { background:#11151e; border:1px solid #1a1f2b; border-radius:12px; padding:14px 16px; }
+.kpi .lbl { font-size:10px; text-transform:uppercase; letter-spacing:0.06em; color:#8b93a7; margin-bottom:6px; }
+.kpi .val { font-size:24px; font-weight:600; letter-spacing:-0.02em; }
+.kpi .sub { font-size:10px; color:#6b7487; margin-top:2px; }
+.lbl-mini { font-size:10px; text-transform:uppercase; letter-spacing:0.06em; color:#8b93a7; margin-bottom:4px; }
+.meta-val { font-size:18px; font-weight:600; letter-spacing:-0.01em; }
+div.row { display:grid; grid-template-columns:1.6fr 1fr; gap:14px; margin-bottom:14px; }
+.chart-wrap { position:relative; height:260px; }
+.caret { display:inline-block; width:10px; color:#6b7487; transition:transform 0.15s; margin-right:4px; }
+tr.expanded .caret { transform:rotate(90deg); }
+tr.detail-row td { border-bottom:1px solid #1a1f2b; padding:14px 18px 16px 38px; font-size:12.5px; color:#b9c0d0; background:#0e1219; }
+tr.detail-row .q { margin:5px 0; padding-left:14px; border-left:2px solid #2a3142; }
+tr.detail-row .signal-reason { margin-top:10px; padding-top:10px; border-top:1px dashed #1a1f2b; font-size:11.5px; color:#8b93a7; }
+tr.detail-row .signal-reason span { display:inline-block; margin-right:12px; }
+tr.detail-row.hidden { display:none; }
+.signal-chip { display:inline-block; padding:2px 7px; border-radius:4px; font-size:10px; font-weight:600; margin:2px 3px 2px 0; font-family:ui-monospace,monospace; }
+.sig-pos { background:rgba(52,211,153,0.15); color:#34d399; }
+.sig-neg { background:rgba(248,113,113,0.17); color:#f87171; }
+.back-link { color:#8b93a7; font-size:13px; display:inline-block; margin-bottom:10px; }
+.back-link:hover { color:#e7ebf3; }
+</style>
+</head><body><div class="wrap">
+
+<a href="../index.html" class="back-link">← All shops</a>
+
+<div class="header">
+  <div>
+    <h1>Unknown (5800132681)<span class="asterisk" title="Not in shop_ids_names — derived from ID">*</span></h1>
+    <p class="muted" style="margin-top:4px">shop_id <span class="mono">5800132681</span> · <span class="badge dormant">dormant*</span> · glovegludigitalmarketing@gmail.com (100%)</p>
+  </div>
+  <div style="text-align:right">
+    <div class="debug-toggle" id="debugBtn" onclick="toggleDebug()">
+      <span class="dot"></span>
+      <span>Debug: <span id="debugState">OFF</span></span>
+      <span class="micro muted">· D</span>
+    </div>
+    <div class="muted small" style="margin-top:10px">
+      <div>Feb 26, 2026 → Feb 27, 2026</div>
+      <div>17 queries · 7 threads · 1 weeks</div>
+    </div>
+  </div>
+</div>
+
+
+<div class="card" style="margin-bottom:14px">
+  <h2 style="margin-bottom:10px">Customer</h2>
+  <div style="display:grid; grid-template-columns: repeat(4, 1fr); gap:14px">
+    <div>
+      <div class="lbl-mini">Monthly GMV</div>
+      <div class="meta-val">£3.2K</div>
+      <div class="micro muted">53 orders</div>
+    </div>
+    <div>
+      <div class="lbl-mini">DataDrew plan</div>
+      <div class="meta-val" style="color:#c084fc">Free</div>
+      <div class="micro muted"></div>
+    </div>
+    <div>
+      <div class="lbl-mini">Shopify plan</div>
+      <div class="meta-val" style="font-size:16px">Advanced</div>
+      <div class="micro muted">86.8K customers · 387 products</div>
+    </div>
+    <div>
+      <div class="lbl-mini">Integrations connected</div>
+      <div style="margin-top:4px"><span class="muted small">none connected</span></div>
+    </div>
+  </div>
+</div>
+
+<div class="card" style="margin-bottom:22px">
+  <h2 style="margin-bottom:10px">Platform adoption <span class="micro muted" style="font-weight:400">· last 90 days from Mixpanel</span></h2>
+  <div class="kpi-grid" style="grid-template-columns: repeat(6, 1fr); margin-bottom:0">
+    <div class="kpi"><div class="lbl" title="drew_ai_message_sent from Mixpanel">Messages (90d)</div><div class="val" style="font-size:20px">17</div></div><div class="kpi"><div class="lbl" title="has_attachments=true · 0.0% of msgs">File uploads</div><div class="val" style="font-size:20px">0</div></div><div class="kpi"><div class="lbl" title="drew_ai_report_downloaded (HTML export)">Reports downloaded</div><div class="val" style="font-size:20px">0</div></div><div class="kpi"><div class="lbl" title="created · triggered">Automations</div><div class="val" style="font-size:20px">0</div></div><div class="kpi"><div class="lbl" title="drew_ai_thread_shared">Threads shared</div><div class="val" style="font-size:20px">0</div></div><div class="kpi"><div class="lbl" title="User pressed Stop (frustration signal)">Generation stops</div><div class="val" style="font-size:20px">0</div></div>
+  </div>
+  <div class="micro muted" style="margin-top:6px">Lifetime: 17 queries · $6.87 in model costs (Intercom)</div>
+</div>
+
+
+<div class="kpi-grid">
+  <div class="kpi debuggable" data-metric="mean"><div class="lbl">Mean<span class="asterisk">*</span></div><div class="val" style="color:#34d399">7.29</div><div class="sub">7 threads</div></div>
+  <div class="kpi debuggable" data-metric="weighted"><div class="lbl">Weighted<span class="asterisk">*</span></div><div class="val" style="color:#34d399">7.82</div><div class="sub">by query count</div></div>
+  <div class="kpi debuggable" data-metric="nps"><div class="lbl">NPS<span class="asterisk">*</span></div><div class="val" style="color:#34d399">+65</div><div class="sub">11p / 6ps / 0d</div></div>
+  <div class="kpi debuggable" data-metric="trend"><div class="lbl">Trend<span class="asterisk">*</span></div><div class="val" style="font-size:18px"><span class="muted">—</span></div><div class="sub">last 2 wks vs prior</div></div>
+  <div class="kpi debuggable" data-metric="last_score"><div class="lbl">Last thread<span class="asterisk">*</span></div><div class="val"><span class="score-pill s8">8</span></div><div class="sub">most recent</div></div>
+  <div class="kpi debuggable" data-metric="errors"><div class="lbl">Reliability</div><div class="val" style="color:#34d399">0/0</div><div class="sub">err / silent</div></div>
+</div>
+
+<div class="kpi-grid" style="grid-template-columns: repeat(6, 1fr); margin-bottom:22px">
+  <div class="kpi debuggable" data-metric="total_queries"><div class="lbl">Queries</div><div class="val">17</div></div>
+  <div class="kpi debuggable" data-metric="avg_queries_per_thread"><div class="lbl">Avg q/thread</div><div class="val">2.43</div><div class="sub">platform avg 4.4</div></div>
+  <div class="kpi debuggable" data-metric="users_count"><div class="lbl">Users</div><div class="val">1</div></div>
+  <div class="kpi debuggable" data-metric="weeks_active"><div class="lbl">Weeks active</div><div class="val">1</div></div>
+  <div class="kpi debuggable" data-metric="days_inactive"><div class="lbl">Inactive</div><div class="val">66<span style="font-size:13px;color:#6b7487">d</span></div></div>
+  <div class="kpi debuggable" data-metric="avg_response_length"><div class="lbl">Avg resp len</div><div class="val">2107</div><div class="sub">chars</div></div>
+</div>
+
+<div class="row">
+  <div class="card">
+    <h2>Sentiment trend</h2>
+    <div class="chart-wrap"><canvas id="trendChart"></canvas></div>
+  </div>
+  <div class="card">
+    <h2>Reaction distribution</h2>
+    <div class="chart-wrap"><canvas id="npsChart"></canvas></div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>Thread-by-thread · click any row to expand queries + signal reasoning</h2>
+  <table>
+    <thead><tr>
+      <th style="width:4%"></th><th style="width:4%">#</th>
+      <th style="width:11%">When</th><th style="width:12%">User</th>
+      <th style="width:5%" class="num">Q's</th>
+      <th>Topic (first query)</th>
+      <th style="width:7%" class="num">Score</th>
+      <th style="width:22%">Signals</th>
+    </tr></thead>
+    <tbody id="threadBody"></tbody>
+  </table>
+</div>
+
+<div class="card caveat">
+  <h2 style="color:#fbbf24">Scoring rubric (auto-applied to every thread)</h2>
+  <p class="small muted" style="margin-bottom:10px">Baseline 5 (neutral). Signals add/subtract · cap [1,10]. Automated pattern matching on query text + AI response heuristics. Click any signal chip in the thread table to see which regex matched.</p>
+  <div style="display:grid; grid-template-columns:1fr 1fr; gap:18px">
+    <div>
+      <h3 style="color:#34d399">Positive</h3>
+      <table style="font-size:12.5px">
+        <tr><td style="padding:5px 8px;color:#86efac"><span class="mono">SP1 +1</span></td><td style="padding:5px 8px">Insight-level output (numbers + insight phrase / structured response)</td></tr>
+        <tr><td style="padding:5px 8px;color:#86efac"><span class="mono">MP1 +1</span></td><td style="padding:5px 8px">Structured response (tables, bold-label rows, or markdown headers)</td></tr>
+        <tr><td style="padding:5px 8px;color:#86efac"><span class="mono">MP2 +1</span></td><td style="padding:5px 8px">≥3 coherent queries</td></tr>
+        <tr><td style="padding:5px 8px;color:#86efac"><span class="mono">MP3 +1</span></td><td style="padding:5px 8px">Final query is specific drill-down</td></tr>
+        <tr><td style="padding:5px 8px;color:#86efac"><span class="mono">MP4 +1</span></td><td style="padding:5px 8px">Follow-up refines (filter/compare/also)</td></tr>
+      </table>
+    </div>
+    <div>
+      <h3 style="color:#f87171">Negative</h3>
+      <table style="font-size:12.5px">
+        <tr><td style="padding:5px 8px;color:#fca5a5"><span class="mono">SN1 −1</span></td><td style="padding:5px 8px">Corrective pushback ("wrong", "off", "not what")</td></tr>
+        <tr><td style="padding:5px 8px;color:#fca5a5"><span class="mono">SN2 −1</span></td><td style="padding:5px 8px">Prescriptive escalation (Steps:, shop_id)</td></tr>
+        <tr><td style="padding:5px 8px;color:#fca5a5"><span class="mono">SN3 −1</span></td><td style="padding:5px 8px">Thread errored (hard failure)</td></tr>
+        <tr><td style="padding:5px 8px;color:#fca5a5"><span class="mono">SN4 −1</span></td><td style="padding:5px 8px">Delivery failure (interrupted / busy / silent / soft-failed: "I can't / rate-limited")</td></tr>
+        <tr><td style="padding:5px 8px;color:#fca5a5"><span class="mono">SN6 −1</span></td><td style="padding:5px 8px">Acknowledgment-only ("Let me gather data..." with no delivery)</td></tr>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div id="debugPanel" class="debug-panel"></div>
+
+<footer><a href="../index.html">← Back to all shops</a> · Source: Drew AI datamart · Press <kbd>D</kbd> for debug mode</footer>
+
+<script>
+
+const METRIC_DEFS = {"mean": {"name": "Mean Score", "formula": "mean(thread.score for thread in threads)", "definition": "Simple arithmetic average of all thread scores for this shop. Each thread scored 1\u201310 via the tiered rubric.", "confidence": "heuristic", "caveat": "Scores are auto-generated via regex/pattern matching \u2014 may differ from human scoring by \u00b11. Asterisk indicates this."}, "weighted": {"name": "Query-weighted Score", "formula": "sum(thread.score \u00d7 thread.n_queries) / total_queries", "definition": "Weighted average \u2014 longer threads (more queries) count more. Tends to give credit to deep engagement.", "confidence": "heuristic", "caveat": "Same caveat as Mean \u2014 auto-scored."}, "nps": {"name": "Reaction NPS", "formula": "(promoter_queries / total_queries \u2212 detractor_queries / total_queries) \u00d7 100", "definition": "NPS-style metric. Promoter = queries in threads scored 8\u201310. Passive = 6\u20137. Detractor = 0\u20135. Calculated on queries not threads (so long good threads move the needle more).", "confidence": "heuristic", "caveat": "Depends on auto-scoring accuracy + the 8/6/0 bucketing choice. Range: \u2212100 to +100."}, "total_queries": {"name": "Total Queries", "formula": "COUNT(rows WHERE shop_id = X)", "definition": "Total number of individual user messages sent to Drew AI in this shop, across all threads.", "confidence": "factual", "caveat": "Direct row count from datamart \u2014 no heuristics."}, "total_threads": {"name": "Threads", "formula": "COUNT(DISTINCT thread_id WHERE shop_id = X)", "definition": "Number of distinct conversation threads started by this shop.", "confidence": "factual"}, "avg_queries_per_thread": {"name": "Avg queries per thread", "formula": "total_queries / total_threads", "definition": "Proxy for engagement depth. Higher = user goes deeper in each conversation. Platform average is ~4.4.", "confidence": "factual"}, "users_count": {"name": "Users", "formula": "COUNT(DISTINCT user_email WHERE shop_id = X)", "definition": "Unique user accounts that queried Drew AI from this shop.", "confidence": "factual"}, "weeks_active": {"name": "Weeks active", "formula": "COUNT(DISTINCT ISO_WEEK(thread_created_at))", "definition": "Calendar weeks where at least one thread was started. Gaps don't reduce the count.", "confidence": "factual", "caveat": "Uses ISO week (Mon\u2013Sun). A thread on Sunday + one on Monday = 2 weeks."}, "errors": {"name": "Errored threads", "formula": "COUNT(threads WHERE status = \"error\")", "definition": "Threads where Drew AI returned an error status (not including interrupted/busy).", "confidence": "factual"}, "silent_rate": {"name": "Silent response rate", "formula": "COUNT(queries WHERE response_length = 0) / total_queries \u00d7 100", "definition": "Percentage of queries where Drew returned an empty response (no text at all). Platform-wide is ~3%.", "confidence": "factual", "caveat": "A non-error status with 0-length response = silent failure. Worth flagging to product."}, "peak_score": {"name": "Peak score", "formula": "max(thread.score for thread in threads)", "definition": "The best-scoring single thread for this shop. Shows what Drew can do when it works for them.", "confidence": "heuristic"}, "worst_score": {"name": "Worst score", "formula": "min(thread.score for thread in threads)", "definition": "The lowest-scoring single thread. Shows the failure mode.", "confidence": "heuristic"}, "last_score": {"name": "Last thread score", "formula": "score of thread with max(thread_created_at)", "definition": "Score of the most recent thread. Leading indicator \u2014 are they currently happy or currently frustrated?", "confidence": "heuristic"}, "trend": {"name": "Recent trend", "formula": "mean(last 14d scores) \u2212 mean(prior 14d scores). \u22650.5 \u2192 improving. \u2264\u22120.5 \u2192 declining.", "definition": "Sentiment direction over time. Requires at least 1 thread in each period.", "confidence": "heuristic", "caveat": "Small sample sizes are common \u2014 trend can flip on a single thread."}, "low_reasons": {"name": "Low-score patterns", "formula": "For threads with score < 7, count negative signals (SN1\u2013SN6) per shop; threads with no SN signal (just a low positive count) \u2192 \"shallow\".", "definition": "Failure-mode breakdown for sub-7 threads. Hover the cell for example topics. Labels: pushback (user said \"wrong\"), scripted (user wrote step-by-step prompt), error (hard fail), delivery-fail (interrupted/busy/silent/soft-fail), ack-only (Drew promised but never delivered), shallow (no insight, no structure \u2014 score floor came from baseline 5).", "confidence": "heuristic", "caveat": "Same auto-scoring caveat as Mean/NPS. A thread can fire multiple SN codes \u2014 counts can exceed thread count."}, "primary_user": {"name": "Primary user", "formula": "user_email with MAX(COUNT(queries)) per shop", "definition": "The individual account that sent the most queries for this shop.", "confidence": "factual"}, "is_agency": {"name": "Agency-operated?", "formula": "Primary user's email domain does not overlap with shop name tokens", "definition": "Heuristic: if the daily user's @domain doesn't match the shop's name (e.g. brand-hackers.co using wearelittles shop), it's likely an agency running the account.", "confidence": "heuristic", "caveat": "Only reliable when shop name is resolved. Agency accounts have different retention dynamics."}, "churn_status": {"name": "Churn status", "formula": "Cross-reference with Mantle #alerts-mantle Slack channel", "definition": "unsubscribed/uninstalled from Mantle. dormant* = no queries for 21+ days (inferred). active = queried within last 21d. unknown = no churn data available.", "confidence": "mixed", "caveat": "Explicit unsubscribe/uninstall events only covered for shops I could map. \"dormant*\" is inferred from inactivity \u2014 not confirmed churn."}, "days_inactive": {"name": "Days since last query", "formula": "(today \u2212 max(thread_created_at)).days", "definition": "Days since the last Drew AI query from this shop.", "confidence": "factual"}, "avg_response_length": {"name": "Avg response length", "formula": "mean(response_length across all queries)", "definition": "Character count of Drew's responses averaged across queries. Higher = more substantive answers (tables, lists, explanations).", "confidence": "factual", "caveat": "Not the same as quality \u2014 a long wrong answer is worse than a short right one. Interpret with score."}};
+const metricData = {"mean": {"value": "7.29 / 10", "steps": ["14 thread scores: T1=6; T2=7; T3=8; T4=7; T5=6; T6=9; T7=8", "sum = 51", "count = 7", "result = 51 / 7 = 7.29"]}, "weighted": {"value": "7.82 / 10", "steps": ["sum(score \u00d7 queries) = 133", "total queries = 17", "weighted = 133 / 17 = 7.82"]}, "nps": {"value": "+65", "steps": ["Promoter queries (score 8-10): 11", "Passive queries (score 6-7): 6", "Detractor queries (score 0-5): 0", "Total queries: 17", "NPS = (11 / 17) \u2212 (0 / 17) \u00d7 100 = +65"]}, "total_queries": {"value": 17, "steps": ["COUNT(rows WHERE shop_id = 5800132681) = 17"]}, "total_threads": {"value": 7, "steps": ["COUNT(DISTINCT thread_id) = 7"]}, "avg_queries_per_thread": {"value": 2.43, "steps": ["17 queries / 7 threads = 2.43"]}, "users_count": {"value": 1, "steps": ["Distinct user_email values: 1", "Top users: glovegludigitalmarketing (17)"]}, "weeks_active": {"value": 1, "steps": ["1 distinct ISO weeks from Feb 26 to Feb 27"]}, "peak_score": {"value": 9, "steps": ["Best thread score: 9", "Topic: \"what if you did the same exercise but exclusively looked at January 2025-October\""]}, "worst_score": {"value": 6, "steps": ["Worst thread score: 6", "Topic: \"what is my general repurchase rate over 3, 6 and 12 months\""]}, "last_score": {"value": 8, "steps": ["Most recent thread score: 8"]}, "trend": {"value": "no recent data", "steps": ["Recent 14d: 0 threads, mean \u2014", "Prior 14d: 0 threads, mean \u2014", "Delta: N/A \u2192 no recent data"]}, "errors": {"value": "0 errors, 0 interrupted, 0 busy, 0 silent queries", "steps": ["COUNT(threads WHERE status=error) = 0", "COUNT(threads WHERE status=interrupted) = 0", "COUNT(threads WHERE status=busy) = 0", "COUNT(queries WHERE response_length=0) = 0 (0.0%)"]}, "silent_rate": {"value": "0.0%", "steps": ["0 silent / 17 total = 0.0%"]}, "primary_user": {"value": "glovegludigitalmarketing@gmail.com", "steps": ["Top user by query count: glovegludigitalmarketing@gmail.com", "Queries: 17 of 17 (100%)", "Agency?: No or unknown"]}, "is_agency": {"value": "No", "steps": ["Primary user: glovegludigitalmarketing@gmail.com", "Shop name: Unknown (5800132681)", "Cannot determine \u2014 shop name unresolved"]}, "churn_status": {"value": "dormant*", "steps": ["Lookup shop_id 5800132681 in Mantle churn data:", "Not in Mantle data.", "Fallback: days_inactive = 66", "> 21d inactive \u2192 \"dormant*\" (inferred)"]}, "days_inactive": {"value": "66d", "steps": ["Today \u2212 last_seen (2026-02-27) = 66d"]}, "avg_response_length": {"value": "2107 chars", "steps": ["Mean of response_length across 17 queries = 2107"]}};
+
+function toggleDebug() {
+  const btn = document.getElementById('debugBtn');
+  const on = document.body.classList.toggle('debug');
+  btn.classList.toggle('on', on);
+  document.getElementById('debugState').textContent = on ? 'ON' : 'OFF';
+  if (!on) closePanel();
+}
+function openPanel(metricKey) {
+  if (!document.body.classList.contains('debug')) return;
+  const def = METRIC_DEFS[metricKey];
+  if (!def) return;
+  const data = metricData[metricKey] || {};
+  const panel = document.getElementById('debugPanel');
+  const confidenceColor = {'factual':'#34d399','heuristic':'#fb923c','mixed':'#fbbf24'}[def.confidence] || '#8b93a7';
+  panel.innerHTML = `
+    <button class="close" onclick="closePanel()">×</button>
+    <h3>Metric definition</h3>
+    <h2>${def.name}</h2>
+    <div class="def-block">
+      <div class="def-label">Confidence</div>
+      <div style="color:${confidenceColor}; font-weight:600; text-transform:uppercase; letter-spacing:0.05em; font-size:11px">${def.confidence}</div>
+    </div>
+    <div class="def-block">
+      <div class="def-label">Definition</div>
+      <div>${def.definition}</div>
+    </div>
+    <div class="def-block">
+      <div class="def-label">Formula</div>
+      <div class="formula">${def.formula}</div>
+    </div>
+    ${data.value !== undefined ? `
+    <div class="def-block">
+      <div class="def-label">This shop's value</div>
+      <div class="value">${data.value}</div>
+    </div>` : ''}
+    ${data.steps && data.steps.length ? `
+    <div class="def-block">
+      <div class="def-label">Calculation steps</div>
+      ${data.steps.map(s => '<div class="calc-step">' + s + '</div>').join('')}
+    </div>` : ''}
+    ${def.caveat ? `<div class="caveat-box"><strong>Caveat:</strong> ${def.caveat}</div>` : ''}
+  `;
+  panel.classList.add('open');
+}
+function closePanel() { document.getElementById('debugPanel').classList.remove('open'); }
+document.addEventListener('click', (e) => {
+  const el = e.target.closest('.debuggable');
+  if (el && document.body.classList.contains('debug')) {
+    e.stopPropagation();
+    openPanel(el.dataset.metric);
+  }
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') closePanel();
+  if (e.key === 'd' && !e.target.matches('input,textarea')) toggleDebug();
+});
+
+
+const threads = [{"n": 1, "date": "Feb 26", "time": "15:32", "user": "glovegludigitalmarketing", "queries": 2, "topic": "what is my general repurchase rate over 3, 6 and 12 months", "score": 6, "signals": ["SP1", "MP1", "SN4"], "detail": [{"code": "SP1", "weight": 1, "reason": "Numeric finding + insight phrase (4204 chars)"}, {"code": "MP1", "weight": 1, "reason": "Structured response (11 bold-labels, 4 headers, 134 pipes)"}, {"code": "SN4", "weight": -1, "reason": "Delivery failure \u2014 soft-failed: \"429\""}], "pos": 2, "neg": 1, "status": "idle", "avg_resp_len": 2102, "q": ["what is my general repurchase rate over 3, 6 and 12 months", "how is my repurchase rate changing over the last 12 months"]}, {"n": 2, "date": "Feb 27", "time": "09:02", "user": "glovegludigitalmarketing", "queries": 1, "topic": "tell me how my cart recovery stats are over the last 2 months", "score": 7, "signals": ["SP1", "MP1"], "detail": [{"code": "SP1", "weight": 1, "reason": "Numeric finding + structured (5 bold-labels, 7 headers, 130 pipes) (5003 chars)"}, {"code": "MP1", "weight": 1, "reason": "Structured response (5 bold-labels, 7 headers, 130 pipes)"}], "pos": 2, "neg": 0, "status": "idle", "avg_resp_len": 5130, "q": ["tell me how my cart recovery stats are over the last 2 months"]}, {"n": 3, "date": "Feb 27", "time": "09:19", "user": "glovegludigitalmarketing", "queries": 3, "topic": "I need to exclude any campaigns that contain the word 'amazon'", "score": 8, "signals": ["SP1", "MP1", "MP2"], "detail": [{"code": "SP1", "weight": 1, "reason": "Numeric finding + structured (2 bold-labels, 9 headers, 0 pipes) (3836 chars)"}, {"code": "MP1", "weight": 1, "reason": "Structured response (2 bold-labels, 9 headers, 0 pipes)"}, {"code": "MP2", "weight": 1, "reason": "3 queries in thread (\u22653)"}], "pos": 3, "neg": 0, "status": "idle", "avg_resp_len": 1278, "q": ["I need to exclude any campaigns that contain the word 'amazon'", "can they be excluded from the dashboard?", "can i exclude certain meta ad campaigns from the reporting"]}, {"n": 4, "date": "Feb 27", "time": "09:21", "user": "glovegludigitalmarketing", "queries": 2, "topic": "theres an error in your table. the conv. value doesnt add up correctly?", "score": 7, "signals": ["SP1", "MP1"], "detail": [{"code": "SP1", "weight": 1, "reason": "Numeric finding + insight phrase (4438 chars)"}, {"code": "MP1", "weight": 1, "reason": "Structured response (0 bold-labels, 7 headers, 194 pipes)"}], "pos": 2, "neg": 0, "status": "idle", "avg_resp_len": 2218, "q": ["theres an error in your table. the conv. value doesnt add up correctly?", "give me a blended ad performance but excluding meta ad campaigns that contain the word 'amazon'"]}, {"n": 5, "date": "Feb 27", "time": "09:59", "user": "glovegludigitalmarketing", "queries": 1, "topic": "is there anywhere I can input other marketing costs so i can see profitability?", "score": 6, "signals": ["MP1"], "detail": [{"code": "MP1", "weight": 1, "reason": "Structured response (2 bold-labels, 6 headers, 0 pipes)"}], "pos": 1, "neg": 0, "status": "idle", "avg_resp_len": 2049, "q": ["is there anywhere I can input other marketing costs so i can see profitability?"]}, {"n": 6, "date": "Feb 27", "time": "10:17", "user": "glovegludigitalmarketing", "queries": 6, "topic": "what if you did the same exercise but exclusively looked at January 2025-October 2025. What is the r", "score": 9, "signals": ["SP1", "MP1", "MP2", "MP4"], "detail": [{"code": "SP1", "weight": 1, "reason": "Numeric finding + insight phrase (10748 chars)"}, {"code": "MP1", "weight": 1, "reason": "Structured response (2 bold-labels, 30 headers, 447 pipes)"}, {"code": "MP2", "weight": 1, "reason": "6 queries in thread (\u22653)"}, {"code": "MP4", "weight": 1, "reason": "Q2 refines: \"filter\" in \"can you exclude or provide some sort of filter between nov-d...\""}], "pos": 4, "neg": 0, "status": "idle", "avg_resp_len": 1790, "q": ["what if you did the same exercise but exclusively looked at January 2025-October 2025. What is the repurchase rate in that period and the avg time between orders", "can you exclude or provide some sort of filter between nov-dec as this is black friday period where lots of existing customers buy again", "really? that doesnt seem right", "what is the general number for the past 12 months across everything", "what is my median time between orders? how does it differ per fproduct type?", "is this for new customers only? if so, make it"]}, {"n": 7, "date": "Feb 27", "time": "12:02", "user": "glovegludigitalmarketing", "queries": 2, "topic": "first time customers only", "score": 8, "signals": ["SP1", "MP1", "MP3"], "detail": [{"code": "SP1", "weight": 1, "reason": "Numeric finding + insight phrase (5422 chars)"}, {"code": "MP1", "weight": 1, "reason": "Structured response (7 bold-labels, 8 headers, 201 pipes)"}, {"code": "MP3", "weight": 1, "reason": "Final query contains \"by\""}], "pos": 3, "neg": 0, "status": "idle", "avg_resp_len": 2710, "q": ["first time customers only", "how does customer LTV differ by source. for example, meta ads vs other sources"]}];
+const tbody = document.getElementById('threadBody');
+threads.forEach(t => {
+  const tr = document.createElement('tr');
+  tr.className = 'row';
+  const sigHtml = t.signals.map(sg => {
+    const pos = ['SP1','SP2','SP3','MP1','MP2','MP3','MP4'].some(p => sg.startsWith(p));
+    return '<span class="signal-chip ' + (pos?'sig-pos':'sig-neg') + '">' + sg + '</span>';
+  }).join('');
+  tr.innerHTML = `
+    <td><span class="caret">▶</span></td>
+    <td class="mono muted">${t.n}</td>
+    <td>${t.date} <span class="micro muted">${t.time}</span></td>
+    <td class="small"><span class="badge">${t.user.substring(0,18)}</span></td>
+    <td class="num mono">${t.queries}</td>
+    <td class="small">${t.topic.replace(/</g,'&lt;')} ${t.status==='error'?'<span class="badge err">ERROR</span>':t.status==='interrupted'?'<span class="badge warn">INTR</span>':t.status==='busy'?'<span class="badge warn">BUSY</span>':''}</td>
+    <td class="num"><span class="score-pill s${t.score}">${t.score}</span></td>
+    <td>${sigHtml || '<span class="muted micro">—</span>'}</td>
+  `;
+  tbody.appendChild(tr);
+  const dr = document.createElement('tr');
+  dr.className = 'detail-row hidden';
+  const reasons = t.detail.map(d => `<span><span class="signal-chip ${d.weight>0?'sig-pos':'sig-neg'}">${d.code} ${d.weight>0?'+':''}${d.weight}</span> ${d.reason.replace(/</g,'&lt;')}</span>`).join('');
+  dr.innerHTML = `
+    <td colspan="8">
+      ${t.q.map(q => '<div class="q">'+q.replace(/</g,'&lt;')+'</div>').join('')}
+      ${reasons ? '<div class="signal-reason"><strong style="color:#fbbf24">Why these signals fired:</strong><br>' + reasons + '</div>' : ''}
+      <div class="signal-reason"><strong>Score calc:</strong> 5 (baseline) + ${t.pos} (positives) − ${t.neg} (negatives) = ${t.score} ${t.avg_resp_len?' · avg response length ' + t.avg_resp_len + ' chars':''}</div>
+    </td>`;
+  tbody.appendChild(dr);
+  tr.addEventListener('click', () => { tr.classList.toggle('expanded'); dr.classList.toggle('hidden'); });
+});
+
+Chart.defaults.color = '#8b93a7';
+Chart.defaults.font.family = '-apple-system,BlinkMacSystemFont,"Inter",sans-serif';
+Chart.defaults.font.size = 11;
+Chart.defaults.borderColor = '#1a1f2b';
+const scoreColor = s => s>=8?'#34d399':s>=6?'#60a5fa':s>=4?'#fb923c':'#f87171';
+
+new Chart(document.getElementById('trendChart'), {
+  type:'line',
+  data:{ labels: threads.map(t => `#${t.n} ${t.date}`),
+    datasets:[{ label:'Score', data: threads.map(t=>t.score),
+      borderColor:'#fb923c', borderWidth:2.5, tension:0.35,
+      pointRadius:5, pointBackgroundColor: threads.map(t=>scoreColor(t.score)),
+      pointBorderColor:'#0b0d12', pointBorderWidth:2, fill:true,
+      backgroundColor:'rgba(251,146,60,0.12)' }]
+  },
+  options:{ responsive:true, maintainAspectRatio:false,
+    scales:{ y:{min:0, max:10, ticks:{stepSize:2}, grid:{color:'#1a1f2b'}}, x:{grid:{display:false}} },
+    plugins:{ legend:{display:false},
+      tooltip:{ backgroundColor:'#1a1f2b', padding:10,
+        callbacks:{ afterLabel:(ctx)=>{ const t=threads[ctx.dataIndex]; return t.user+' · '+t.queries+'q · '+t.signals.join(','); } } } }
+  }
+});
+
+new Chart(document.getElementById('npsChart'), {
+  type:'doughnut',
+  data:{ labels:['Promoters (8-10)','Passives (6-7)','Detractors (0-5)'],
+    datasets:[{ data:[11,6,0],
+      backgroundColor:['#34d399','#60a5fa','#f87171'], borderColor:'#0b0d12', borderWidth:3 }] },
+  options:{ responsive:true, maintainAspectRatio:false, cutout:'68%',
+    plugins:{ legend:{position:'bottom',labels:{padding:10,font:{size:11},boxWidth:10,boxHeight:10}},
+      tooltip:{backgroundColor:'#1a1f2b',padding:10,
+        callbacks:{label:ctx=>`${ctx.label}: ${ctx.parsed} queries (${(17 ? (ctx.parsed/17*100).toFixed(0) : 0)}%)`} } }
+  },
+  plugins:[{ id:'center', afterDraw(chart) {
+    const {ctx,chartArea:{width,height,top,left}} = chart;
+    ctx.save();
+    ctx.fillStyle = '#34d399';
+    ctx.font = 'bold 28px -apple-system'; ctx.textAlign = 'center';
+    ctx.fillText('+65', left+width/2, top+height/2-2);
+    ctx.fillStyle = '#8b93a7'; ctx.font = '10px -apple-system';
+    ctx.fillText('NPS', left+width/2, top+height/2+16);
+    ctx.restore();
+  } }]
+});
+</script>
+</div></body></html>
